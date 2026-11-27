@@ -375,8 +375,13 @@ public class AutomationPackageManagerOSTest extends AbstractAutomationPackageMan
                 .withAllowUpdate(false).withApSource(AutomationPackageFileSource.withInputStream(is, "invalid-call-plan.zip")).build();
             AutomationPackageManagerException ex = Assert.assertThrows(AutomationPackageManagerException.class, () -> manager.createOrUpdateAutomationPackage(parameters));
             // TODO: SED-5000 we need to review if this more generic error message is a valid solution to SED-5028
-            assertEquals("Unable to update the automation package from file 'invalid-call-plan.zip'. Caused by: Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:automation-package.yml:\n" +
-                "Line 9, Column 15: property 'selectionAttributes' is not defined in the schema and the schema does not allow additional properties", ex.getMessage());
+            assertEquals("""
+               Unable to update the automation package from file 'invalid-call-plan.zip'. Caused by: Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:automation-package.yml:
+               Line 9, Column 15: property 'selectionAttributes' is not defined in the schema and the schema does not allow additional properties
+               Line 8, Column 13: must be valid to one and only one schema, but 0 are valid
+               Line 8, Column 13: property 'callPlan' is not defined in the schema and the schema does not allow additional properties
+               Line 6, Column 7: must be valid to one and only one schema, but 0 are valid
+               Line 6, Column 7: property 'testCase' is not defined in the schema and the schema does not allow additional properties""", ex.getMessage());
         }
     }
 

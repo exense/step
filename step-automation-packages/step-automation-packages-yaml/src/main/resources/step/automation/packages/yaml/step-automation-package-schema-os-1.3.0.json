@@ -117,9 +117,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "Node"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "CompositeDef": {
       "type": "object",
@@ -162,9 +161,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "Composite"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "GeneralScriptDef": {
       "type": "object",
@@ -217,9 +215,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "GeneralScript"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "JMeterDef": {
       "type": "object",
@@ -262,9 +259,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "JMeter"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "KeywordDef": {
       "type": "object",
@@ -406,9 +402,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "assert"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "CallKeywordDef": {
       "type": "object",
@@ -512,9 +507,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "callKeyword"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "CallPlanDef": {
       "type": "object",
@@ -612,9 +606,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "callPlan"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "CaseDef": {
       "type": "object",
@@ -671,9 +664,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "case"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "CheckDef": {
       "type": "object",
@@ -730,9 +722,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "check"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "DataSetDef": {
       "type": "object",
@@ -791,9 +782,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "csv"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -824,9 +814,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "excel"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -848,9 +837,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "file"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -872,9 +860,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "folder"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -902,9 +889,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "gsheet"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -926,9 +912,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "json-array"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -950,9 +935,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "json"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -980,9 +964,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "sequence"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1019,9 +1002,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "sql"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 }
               ]
             },
@@ -1064,9 +1046,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "dataSet"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "EchoDef": {
       "type": "object",
@@ -1123,9 +1104,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "echo"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ExportDef": {
       "type": "object",
@@ -1191,9 +1171,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "export"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "FailureDef": {
       "type": "object",
@@ -1253,9 +1232,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "failure"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ForDef": {
       "type": "object",
@@ -1333,9 +1311,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "for"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ForEachDef": {
       "type": "object",
@@ -1388,9 +1365,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "csv"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1418,9 +1394,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "excel"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1439,9 +1414,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "file"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1460,9 +1434,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "folder"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1487,9 +1460,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "gsheet"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1508,9 +1480,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "json-array"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1529,9 +1500,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "json"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1556,9 +1526,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "sequence"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 },
                 {
                   "type": "object",
@@ -1592,9 +1561,8 @@
                     }
                   },
                   "additionalProperties": false,
-                  "required": [
-                    "sql"
-                  ]
+                  "minProperties": 1,
+                  "maxProperties": 1
                 }
               ]
             },
@@ -1637,9 +1605,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "forEach"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "IfDef": {
       "type": "object",
@@ -1696,9 +1663,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "if"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "PerformanceAssertDef": {
       "type": "object",
@@ -1775,9 +1741,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "performanceAssert"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "PlaceholderDef": {
       "type": "object",
@@ -1831,9 +1796,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "placeholder"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "RetryIfFailsDef": {
       "type": "object",
@@ -1902,9 +1866,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "retryIfFails"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ReturnDef": {
       "type": "object",
@@ -1961,9 +1924,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "return"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ScriptDef": {
       "type": "object",
@@ -2020,9 +1982,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "script"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "SequenceDef": {
       "type": "object",
@@ -2082,9 +2043,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "sequence"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "SessionDef": {
       "type": "object",
@@ -2144,9 +2104,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "session"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "SetDef": {
       "type": "object",
@@ -2206,9 +2165,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "set"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "SleepDef": {
       "type": "object",
@@ -2271,9 +2229,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "sleep"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "StreamingArtefactDef": {
       "type": "object",
@@ -2327,9 +2284,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "streamingArtefact"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "SwitchDef": {
       "type": "object",
@@ -2386,9 +2342,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "switch"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "SynchronizedDef": {
       "type": "object",
@@ -2454,9 +2409,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "synchronized"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "TestCaseDef": {
       "type": "object",
@@ -2510,9 +2464,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "testCase"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "TestScenarioDef": {
       "type": "object",
@@ -2566,9 +2519,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "testScenario"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "TestSetDef": {
       "type": "object",
@@ -2625,9 +2577,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "testSet"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ThreadGroupDef": {
       "type": "object",
@@ -2733,9 +2684,8 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "threadGroup"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "WhileDef": {
       "type": "object",
@@ -2804,361 +2754,120 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "while"
-      ]
+      "minProperties": 1,
+      "maxProperties": 1
     },
     "ArtefactDef": {
-      "if": {
-        "required": [
-          "while"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/WhileDef"
-      },
-      "else": {
-        "if": {
-          "required": [
-            "threadGroup"
-          ]
+      "type": "object",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/AssertDef"
         },
-        "then": {
-          "$ref": "#/definitions/ThreadGroupDef"
+        {
+          "$ref": "#/definitions/CallKeywordDef"
         },
-        "else": {
-          "if": {
-            "required": [
-              "testSet"
-            ]
-          },
-          "then": {
-            "$ref": "#/definitions/TestSetDef"
-          },
-          "else": {
-            "if": {
-              "required": [
-                "testScenario"
-              ]
-            },
-            "then": {
-              "$ref": "#/definitions/TestScenarioDef"
-            },
-            "else": {
-              "if": {
-                "required": [
-                  "testCase"
-                ]
-              },
-              "then": {
-                "$ref": "#/definitions/TestCaseDef"
-              },
-              "else": {
-                "if": {
-                  "required": [
-                    "synchronized"
-                  ]
-                },
-                "then": {
-                  "$ref": "#/definitions/SynchronizedDef"
-                },
-                "else": {
-                  "if": {
-                    "required": [
-                      "switch"
-                    ]
-                  },
-                  "then": {
-                    "$ref": "#/definitions/SwitchDef"
-                  },
-                  "else": {
-                    "if": {
-                      "required": [
-                        "streamingArtefact"
-                      ]
-                    },
-                    "then": {
-                      "$ref": "#/definitions/StreamingArtefactDef"
-                    },
-                    "else": {
-                      "if": {
-                        "required": [
-                          "sleep"
-                        ]
-                      },
-                      "then": {
-                        "$ref": "#/definitions/SleepDef"
-                      },
-                      "else": {
-                        "if": {
-                          "required": [
-                            "set"
-                          ]
-                        },
-                        "then": {
-                          "$ref": "#/definitions/SetDef"
-                        },
-                        "else": {
-                          "if": {
-                            "required": [
-                              "session"
-                            ]
-                          },
-                          "then": {
-                            "$ref": "#/definitions/SessionDef"
-                          },
-                          "else": {
-                            "if": {
-                              "required": [
-                                "sequence"
-                              ]
-                            },
-                            "then": {
-                              "$ref": "#/definitions/SequenceDef"
-                            },
-                            "else": {
-                              "if": {
-                                "required": [
-                                  "script"
-                                ]
-                              },
-                              "then": {
-                                "$ref": "#/definitions/ScriptDef"
-                              },
-                              "else": {
-                                "if": {
-                                  "required": [
-                                    "return"
-                                  ]
-                                },
-                                "then": {
-                                  "$ref": "#/definitions/ReturnDef"
-                                },
-                                "else": {
-                                  "if": {
-                                    "required": [
-                                      "retryIfFails"
-                                    ]
-                                  },
-                                  "then": {
-                                    "$ref": "#/definitions/RetryIfFailsDef"
-                                  },
-                                  "else": {
-                                    "if": {
-                                      "required": [
-                                        "placeholder"
-                                      ]
-                                    },
-                                    "then": {
-                                      "$ref": "#/definitions/PlaceholderDef"
-                                    },
-                                    "else": {
-                                      "if": {
-                                        "required": [
-                                          "performanceAssert"
-                                        ]
-                                      },
-                                      "then": {
-                                        "$ref": "#/definitions/PerformanceAssertDef"
-                                      },
-                                      "else": {
-                                        "if": {
-                                          "required": [
-                                            "if"
-                                          ]
-                                        },
-                                        "then": {
-                                          "$ref": "#/definitions/IfDef"
-                                        },
-                                        "else": {
-                                          "if": {
-                                            "required": [
-                                              "forEach"
-                                            ]
-                                          },
-                                          "then": {
-                                            "$ref": "#/definitions/ForEachDef"
-                                          },
-                                          "else": {
-                                            "if": {
-                                              "required": [
-                                                "for"
-                                              ]
-                                            },
-                                            "then": {
-                                              "$ref": "#/definitions/ForDef"
-                                            },
-                                            "else": {
-                                              "if": {
-                                                "required": [
-                                                  "failure"
-                                                ]
-                                              },
-                                              "then": {
-                                                "$ref": "#/definitions/FailureDef"
-                                              },
-                                              "else": {
-                                                "if": {
-                                                  "required": [
-                                                    "export"
-                                                  ]
-                                                },
-                                                "then": {
-                                                  "$ref": "#/definitions/ExportDef"
-                                                },
-                                                "else": {
-                                                  "if": {
-                                                    "required": [
-                                                      "echo"
-                                                    ]
-                                                  },
-                                                  "then": {
-                                                    "$ref": "#/definitions/EchoDef"
-                                                  },
-                                                  "else": {
-                                                    "if": {
-                                                      "required": [
-                                                        "dataSet"
-                                                      ]
-                                                    },
-                                                    "then": {
-                                                      "$ref": "#/definitions/DataSetDef"
-                                                    },
-                                                    "else": {
-                                                      "if": {
-                                                        "required": [
-                                                          "check"
-                                                        ]
-                                                      },
-                                                      "then": {
-                                                        "$ref": "#/definitions/CheckDef"
-                                                      },
-                                                      "else": {
-                                                        "if": {
-                                                          "required": [
-                                                            "case"
-                                                          ]
-                                                        },
-                                                        "then": {
-                                                          "$ref": "#/definitions/CaseDef"
-                                                        },
-                                                        "else": {
-                                                          "if": {
-                                                            "required": [
-                                                              "callPlan"
-                                                            ]
-                                                          },
-                                                          "then": {
-                                                            "$ref": "#/definitions/CallPlanDef"
-                                                          },
-                                                          "else": {
-                                                            "if": {
-                                                              "required": [
-                                                                "callKeyword"
-                                                              ]
-                                                            },
-                                                            "then": {
-                                                              "$ref": "#/definitions/CallKeywordDef"
-                                                            },
-                                                            "else": {
-                                                              "if": {
-                                                                "required": [
-                                                                  "assert"
-                                                                ]
-                                                              },
-                                                              "then": {
-                                                                "$ref": "#/definitions/AssertDef"
-                                                              },
-                                                              "else": {
-                                                                "type": "object",
-                                                                "properties": {},
-                                                                "additionalProperties": false
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "type": "object"
-    },
-    "RootArtefactDef": {
-      "if": {
-        "required": [
-          "threadGroup"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/ThreadGroupDef"
-      },
-      "else": {
-        "if": {
-          "required": [
-            "testSet"
-          ]
+        {
+          "$ref": "#/definitions/CallPlanDef"
         },
-        "then": {
+        {
+          "$ref": "#/definitions/CaseDef"
+        },
+        {
+          "$ref": "#/definitions/CheckDef"
+        },
+        {
+          "$ref": "#/definitions/DataSetDef"
+        },
+        {
+          "$ref": "#/definitions/EchoDef"
+        },
+        {
+          "$ref": "#/definitions/ExportDef"
+        },
+        {
+          "$ref": "#/definitions/FailureDef"
+        },
+        {
+          "$ref": "#/definitions/ForDef"
+        },
+        {
+          "$ref": "#/definitions/ForEachDef"
+        },
+        {
+          "$ref": "#/definitions/IfDef"
+        },
+        {
+          "$ref": "#/definitions/PerformanceAssertDef"
+        },
+        {
+          "$ref": "#/definitions/PlaceholderDef"
+        },
+        {
+          "$ref": "#/definitions/RetryIfFailsDef"
+        },
+        {
+          "$ref": "#/definitions/ReturnDef"
+        },
+        {
+          "$ref": "#/definitions/ScriptDef"
+        },
+        {
+          "$ref": "#/definitions/SequenceDef"
+        },
+        {
+          "$ref": "#/definitions/SessionDef"
+        },
+        {
+          "$ref": "#/definitions/SetDef"
+        },
+        {
+          "$ref": "#/definitions/SleepDef"
+        },
+        {
+          "$ref": "#/definitions/StreamingArtefactDef"
+        },
+        {
+          "$ref": "#/definitions/SwitchDef"
+        },
+        {
+          "$ref": "#/definitions/SynchronizedDef"
+        },
+        {
+          "$ref": "#/definitions/TestCaseDef"
+        },
+        {
+          "$ref": "#/definitions/TestScenarioDef"
+        },
+        {
           "$ref": "#/definitions/TestSetDef"
         },
-        "else": {
-          "if": {
-            "required": [
-              "testScenario"
-            ]
-          },
-          "then": {
-            "$ref": "#/definitions/TestScenarioDef"
-          },
-          "else": {
-            "if": {
-              "required": [
-                "testCase"
-              ]
-            },
-            "then": {
-              "$ref": "#/definitions/TestCaseDef"
-            },
-            "else": {
-              "if": {
-                "required": [
-                  "sequence"
-                ]
-              },
-              "then": {
-                "$ref": "#/definitions/SequenceDef"
-              },
-              "else": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            }
-          }
+        {
+          "$ref": "#/definitions/ThreadGroupDef"
+        },
+        {
+          "$ref": "#/definitions/WhileDef"
         }
-      },
-      "type": "object"
+      ]
+    },
+    "RootArtefactDef": {
+      "type": "object",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/SequenceDef"
+        },
+        {
+          "$ref": "#/definitions/TestCaseDef"
+        },
+        {
+          "$ref": "#/definitions/TestScenarioDef"
+        },
+        {
+          "$ref": "#/definitions/TestSetDef"
+        },
+        {
+          "$ref": "#/definitions/ThreadGroupDef"
+        }
+      ]
     },
     "ArtefactArrayDef": {
       "type": "array",

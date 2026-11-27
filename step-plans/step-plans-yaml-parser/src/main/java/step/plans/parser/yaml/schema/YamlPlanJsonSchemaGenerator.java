@@ -349,9 +349,12 @@ public class YamlPlanJsonSchemaGenerator {
         String yamlName = YamlArtefactsLookuper.getYamlArtefactName(simpleYamlArtefact);
         schemaBuilder.add(yamlName, propertiesBuilder);
         res.add("properties", schemaBuilder);
-        res.add("additionalProperties", false);
 
-        res.add("required", jsonProvider.createArrayBuilder().add(yamlName));
+
+        res.add("additionalProperties", false);
+        res.add("minProperties", 1);
+        res.add("maxProperties", 1);
+        //res.add("required", jsonProvider.createArrayBuilder().add(yamlName));
         return res;
     }
 
@@ -371,18 +374,13 @@ public class YamlPlanJsonSchemaGenerator {
     }
 
     private JsonObjectBuilder createArtefactDef(Map<String, String> artefactImplReferences) {
-        JsonObjectBuilder builder = jsonProvider.createObjectBuilder()
-            .add("type", "object")
-            .add("properties", jsonProvider.createObjectBuilder())
-            .add("additionalProperties", false);
+        JsonArrayBuilder arrayBuilder = jsonProvider.createArrayBuilder();
         for (Map.Entry<String, String> entry : artefactImplReferences.entrySet()) {
-            builder = jsonProvider.createObjectBuilder()
-                .add("if", jsonProvider.createObjectBuilder().add("required", jsonProvider.createArrayBuilder().add(entry.getValue())))
-                .add("then", YamlJsonSchemaHelper.addRef(jsonProvider.createObjectBuilder(), entry.getKey()))
-                .add("else", builder);
+            arrayBuilder.add(YamlJsonSchemaHelper.addRef(jsonProvider.createObjectBuilder(), entry.getKey()));
         }
-        builder.add("type", "object");
-        return builder;
+        return jsonProvider.createObjectBuilder()
+            .add("type", "object")
+            .add("oneOf", arrayBuilder);
     }
 
     private JsonNode fromJakartaToJsonNode(JsonObjectBuilder objectBuilder) throws JsonProcessingException {

@@ -289,9 +289,11 @@ public class YamlJsonSchemaHelper {
 
         schemaBuilder.add(yamlName, propertiesBuilder);
         res.add("properties", schemaBuilder);
-        res.add("additionalProperties", false);
 
-        res.add("required", jsonProvider.createArrayBuilder().add(yamlName));
+        res.add("additionalProperties", false);
+        res.add("minProperties", 1);
+        res.add("maxProperties", 1);
+        //res.add("required", jsonProvider.createArrayBuilder().add(yamlName));
         return res;
     }
 

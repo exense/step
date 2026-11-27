@@ -31,9 +31,9 @@ import com.networknt.schema.serialization.DefaultNodeReader;
 import com.networknt.schema.utils.JsonNodes;
 import org.json.JSONException;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 public class JsonSchemaValidator {
 
@@ -43,12 +43,24 @@ public class JsonSchemaValidator {
             .build();
 
 
+    public static Stream<Error> filterDuplicateErrors(List<Error> errors) {
+        AtomicReference<NodePath> previousPath = new AtomicReference<>(new NodePath(PathType.JSON_PATH));
+        AtomicReference<String> previousMessage = new AtomicReference<>("");
+
+        return errors.stream().sorted(Comparator.comparing(o  -> ((Error) o).getInstanceLocation().toString()).reversed()
+            .thenComparing(o -> ((Error) o).getMessage()))
+            .filter(e ->
+                !previousPath.getAndSet(e.getInstanceLocation()).equals(e.getInstanceLocation()) ||
+                !previousMessage.getAndSet(e.getMessage()).equals(e.getMessage())
+            );
+    }
+
     public static void validate(String schemaJson, JsonNode nodeToValidate, JsonNode locationReferenceNode)
         throws JsonSchemaValidationException {
 
         try {
             Schema schema = REGISTRY.getSchema(schemaJson);
-            List<Error> errors = schema.validate(nodeToValidate);
+            List<Error> errors = filterDuplicateErrors(schema.validate(nodeToValidate)).toList();
 
             if (errors.isEmpty()) return;
 
@@ -73,7 +85,12 @@ public class JsonSchemaValidator {
             Schema schema = REGISTRY.getSchema(schemaJson);
             List<Error> errors = schema.validate(input, inputFormat);
 
-            errors = errors.stream().filter(e -> !e.getSchemaLocation().toString().equals("#/properties/version/const")).toList();
+            // For now, filter "const" version property validation.
+            // If not removed, descriptors and fragments which require a migration will fail as the
+            // first step of migration does not change the version to the newest, so that it gets passed on to subsequent
+            // migrations.
+            errors = filterDuplicateErrors(errors)
+                .filter(e -> !e.getSchemaLocation().toString().equals("#/properties/version/const")).toList();
 
             if (errors.isEmpty()) return;
 
