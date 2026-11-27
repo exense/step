@@ -32,6 +32,9 @@ public class ReflectionUtils {
      * @param untilParentClassIs ignores all fields of this parent class and all it's parent classes
      */
     public static List<Field> getAllFieldsInHierarchy(Class<?> clazz, Class<?> untilParentClassIs) {
+        if (clazz == null) {
+            return List.of();
+        }
         List<Field> allFieldsInHierarchy = new ArrayList<>();
         Class<?> currentClass = clazz;
         do {

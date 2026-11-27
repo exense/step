@@ -34,13 +34,10 @@ import step.core.plans.agents.configuration.AgentPoolProvisioningConfiguration;
 import step.core.plans.agents.configuration.AutomaticAgentProvisioningConfiguration;
 import step.core.scanner.CachedAnnotationScanner;
 import step.core.yaml.YamlArtefactsLookuper;
+import step.core.yaml.YamlFieldOrder;
 import step.core.yaml.YamlMetadata;
 import step.core.yaml.model.AbstractYamlArtefact;
-import step.core.yaml.schema.AggregatedJsonSchemaFieldProcessor;
-import step.core.yaml.schema.AggregatingFieldMetadataExtractor;
-import step.core.yaml.schema.JsonSchemaDefinitionAddOn;
-import step.core.yaml.schema.JsonSchemaExtension;
-import step.core.yaml.schema.YamlJsonSchemaHelper;
+import step.core.yaml.schema.*;
 import step.handlers.javahandler.jsonschema.FieldMetadataExtractor;
 import step.handlers.javahandler.jsonschema.JsonSchemaCreator;
 import step.handlers.javahandler.jsonschema.JsonSchemaFieldProcessor;
@@ -49,19 +46,15 @@ import step.jsonschema.DefaultFieldMetadataExtractor;
 import step.plans.parser.yaml.YamlPlanFields;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static step.core.plans.agents.configuration.ManualAgentProvisioningConfiguration.AGENT_CONFIGURATION_YAML_NAME;
 import static step.core.plans.agents.configuration.ManualAgentProvisioningConfiguration.AGENT_POOL_CONFIGURATION_ARRAY_DEF;
 import static step.core.scanner.Classes.newInstanceAs;
+import static step.core.yaml.schema.YamlJsonSchemaHelper.DEFS_NAME;
+import static step.core.yaml.schema.YamlJsonSchemaHelper.DEFS_PREFIX;
 
 public class YamlPlanJsonSchemaGenerator {
 
@@ -121,7 +114,7 @@ public class YamlPlanJsonSchemaGenerator {
         topLevelBuilder.add("title", "Plan");
 
         // prepare definitions to be reused in subschemas (referenced via $ref property)
-        topLevelBuilder.add("definitions", createDefs(true));
+        topLevelBuilder.add(DEFS_NAME, createDefs(true));
 
         YamlJsonSchemaHelper.addRef(topLevelBuilder, YamlJsonSchemaHelper.PLAN_DEF);
 
@@ -330,7 +323,7 @@ public class YamlPlanJsonSchemaGenerator {
         // analyze the class hierarchy
         List<Field> allFieldsInHierarchy = ReflectionUtils.getAllFieldsInHierarchy(AbstractYamlArtefact.class, null);
         allFieldsInHierarchy.addAll(ReflectionUtils.getAllFieldsInHierarchy(simpleYamlArtefact, AbstractArtefact.class));
-        allFieldsInHierarchy = YamlJsonSchemaHelper.orderFieldsByPriority(allFieldsInHierarchy);
+        allFieldsInHierarchy = YamlJsonSchemaHelper.orderFieldsByPriority(allFieldsInHierarchy, f -> f.getAnnotation(YamlFieldOrder.class));
 
         schemaHelper.extractPropertiesFromClass(jsonSchemaCreator, simpleYamlArtefact, classPropertiesBuilder, requiredProperties, allFieldsInHierarchy);
 
@@ -338,7 +331,7 @@ public class YamlPlanJsonSchemaGenerator {
         // TODO: find some solution to apply default 'nodeName'
         classPropertiesBuilder.add(YamlPlanFields.NAME_YAML_FIELD,
             jsonProvider.createObjectBuilder()
-                .add("$ref", "#/definitions/SmartDynamicValueStringDef")
+                .add("$ref", DEFS_PREFIX + "SmartDynamicValueStringDef")
                 .add("default", new AbstractYamlArtefact.DefaultYamlArtefactNameProvider().getDefaultValue(simpleYamlArtefact, null))
         );
 
@@ -350,11 +343,7 @@ public class YamlPlanJsonSchemaGenerator {
         schemaBuilder.add(yamlName, propertiesBuilder);
         res.add("properties", schemaBuilder);
 
-
         res.add("additionalProperties", false);
-        res.add("minProperties", 1);
-        res.add("maxProperties", 1);
-        //res.add("required", jsonProvider.createArrayBuilder().add(yamlName));
         return res;
     }
 

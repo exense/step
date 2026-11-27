@@ -50,12 +50,7 @@ import step.resources.ResourceManager;
 import step.resources.ResourceRevisionFileHandle;
 import step.threadpool.ThreadPoolPlugin;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.*;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.*;
@@ -65,32 +60,8 @@ import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
-import static step.automation.packages.AutomationPackageTestUtils.ANNOTATED_KEYWORD;
-import static step.automation.packages.AutomationPackageTestUtils.ANNOTATED_KEYWORD_ROUTING_CRITERIA;
-import static step.automation.packages.AutomationPackageTestUtils.ANNOTATED_KEYWORD_ROUTING_TO_CTRL;
-import static step.automation.packages.AutomationPackageTestUtils.COMPOSITE_KEYWORD;
-import static step.automation.packages.AutomationPackageTestUtils.INLINE_PLAN;
-import static step.automation.packages.AutomationPackageTestUtils.J_METER_KEYWORD_1;
-import static step.automation.packages.AutomationPackageTestUtils.J_METER_KEYWORD_2;
-import static step.automation.packages.AutomationPackageTestUtils.NODE_KEYWORD;
-import static step.automation.packages.AutomationPackageTestUtils.PLAN_FROM_PLANS_ANNOTATION;
-import static step.automation.packages.AutomationPackageTestUtils.PLAN_NAME_FROM_DESCRIPTOR;
-import static step.automation.packages.AutomationPackageTestUtils.PLAN_NAME_FROM_DESCRIPTOR_2;
-import static step.automation.packages.AutomationPackageTestUtils.PLAN_NAME_FROM_DESCRIPTOR_PLAIN_TEXT;
-import static step.automation.packages.AutomationPackageTestUtils.PLAN_NAME_WITH_COMPOSITE;
-import static step.automation.packages.AutomationPackageTestUtils.SCHEDULE_1;
-import static step.automation.packages.AutomationPackageTestUtils.SCHEDULE_2;
-import static step.automation.packages.AutomationPackageTestUtils.findByName;
-import static step.automation.packages.AutomationPackageTestUtils.findFunctionByClassAndName;
-import static step.automation.packages.AutomationPackageTestUtils.findPlanByName;
-import static step.automation.packages.AutomationPackageTestUtils.toIds;
+import static org.junit.Assert.*;
+import static step.automation.packages.AutomationPackageTestUtils.*;
 
 public class AutomationPackageManagerOSTest extends AbstractAutomationPackageManagerTest {
 
@@ -374,14 +345,30 @@ public class AutomationPackageManagerOSTest extends AbstractAutomationPackageMan
             AutomationPackageUpdateParameter parameters = new AutomationPackageUpdateParameterBuilder().forJunit()
                 .withAllowUpdate(false).withApSource(AutomationPackageFileSource.withInputStream(is, "invalid-call-plan.zip")).build();
             AutomationPackageManagerException ex = Assert.assertThrows(AutomationPackageManagerException.class, () -> manager.createOrUpdateAutomationPackage(parameters));
-            // TODO: SED-5000 we need to review if this more generic error message is a valid solution to SED-5028
             assertEquals("""
-               Unable to update the automation package from file 'invalid-call-plan.zip'. Caused by: Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:automation-package.yml:
-               Line 9, Column 15: property 'selectionAttributes' is not defined in the schema and the schema does not allow additional properties
-               Line 8, Column 13: must be valid to one and only one schema, but 0 are valid
-               Line 8, Column 13: property 'callPlan' is not defined in the schema and the schema does not allow additional properties
-               Line 6, Column 7: must be valid to one and only one schema, but 0 are valid
-               Line 6, Column 7: property 'testCase' is not defined in the schema and the schema does not allow additional properties""", ex.getMessage());
+                Unable to update the automation package from file 'invalid-call-plan.zip'. Caused by: Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:automation-package.yml:
+                Line 9, Column 15: property 'selectionAttributes' is not defined in the schema and the schema does not allow additional properties
+                Line 8, Column 13: must be valid to one and only one schema, but 0 are valid
+                Line 8, Column 13: property 'callPlan' is not defined in the schema and the schema does not allow additional properties
+                Line 6, Column 7: must be valid to one and only one schema, but 0 are valid
+                Line 6, Column 7: property 'testCase' is not defined in the schema and the schema does not allow additional properties""", ex.getMessage());
+        }
+    }
+
+    @Test
+    public void testUnreadablePackageErrorMessageFromFragment() throws IOException {
+        // the package can't be read, its name is unknown and the error refers to the file name instead
+        File zip = zipTestResourceFolder("invalid-fragment-in-subfolder", "automation-package.yml", "plans/invalid plan.yml");
+        try (InputStream is = new FileInputStream(zip)) {
+            AutomationPackageUpdateParameter parameters = new AutomationPackageUpdateParameterBuilder().forJunit()
+                .withAllowUpdate(false).withApSource(AutomationPackageFileSource.withInputStream(is, "invalid-fragment-in-subfolder.zip")).build();
+            AutomationPackageManagerException ex = Assert.assertThrows(AutomationPackageManagerException.class, () -> manager.createOrUpdateAutomationPackage(parameters));
+            assertEquals("""
+                Unable to update the automation package from file 'invalid-fragment-in-subfolder.zip'. Caused by: Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:plans/invalid plan.yml:
+                Line 6, Column 13: must be valid to one and only one schema, but 0 are valid
+                Line 6, Column 13: property 'wrongArtefact' is not defined in the schema and the schema does not allow additional properties
+                Line 4, Column 7: must be valid to one and only one schema, but 0 are valid
+                Line 4, Column 7: property 'testCase' is not defined in the schema and the schema does not allow additional properties""", ex.getMessage());
         }
     }
 

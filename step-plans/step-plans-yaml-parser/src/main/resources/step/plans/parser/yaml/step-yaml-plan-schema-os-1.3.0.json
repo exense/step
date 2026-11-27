@@ -197,9 +197,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "CallKeywordDef": {
       "type": "object",
@@ -302,9 +300,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "CallPlanDef": {
       "type": "object",
@@ -401,9 +397,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "CaseDef": {
       "type": "object",
@@ -459,9 +453,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "CheckDef": {
       "type": "object",
@@ -517,9 +509,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "DataSetDef": {
       "type": "object",
@@ -577,9 +567,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -609,9 +597,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -632,9 +618,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -655,9 +639,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -684,9 +666,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -707,9 +687,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -730,9 +708,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -759,9 +735,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -797,9 +771,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 }
               ]
             },
@@ -841,9 +813,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "EchoDef": {
       "type": "object",
@@ -899,9 +869,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "ExportDef": {
       "type": "object",
@@ -966,9 +934,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "FailureDef": {
       "type": "object",
@@ -1027,9 +993,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "ForDef": {
       "type": "object",
@@ -1106,9 +1070,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "ForEachDef": {
       "type": "object",
@@ -1160,9 +1122,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1189,9 +1149,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1209,9 +1167,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1229,9 +1185,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1255,9 +1209,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1275,9 +1227,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1295,9 +1245,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1321,9 +1269,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
@@ -1356,9 +1302,7 @@
                       "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false,
-                  "minProperties": 1,
-                  "maxProperties": 1
+                  "additionalProperties": false
                 }
               ]
             },
@@ -1400,9 +1344,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "IfDef": {
       "type": "object",
@@ -1458,9 +1400,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "PerformanceAssertDef": {
       "type": "object",
@@ -1536,9 +1476,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "PlaceholderDef": {
       "type": "object",
@@ -1591,9 +1529,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "RetryIfFailsDef": {
       "type": "object",
@@ -1661,9 +1597,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "ReturnDef": {
       "type": "object",
@@ -1719,9 +1653,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "ScriptDef": {
       "type": "object",
@@ -1777,9 +1709,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "SequenceDef": {
       "type": "object",
@@ -1838,9 +1768,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "SessionDef": {
       "type": "object",
@@ -1899,9 +1827,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "SetDef": {
       "type": "object",
@@ -1960,9 +1886,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "SleepDef": {
       "type": "object",
@@ -2024,9 +1948,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "StreamingArtefactDef": {
       "type": "object",
@@ -2079,9 +2001,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "SwitchDef": {
       "type": "object",
@@ -2137,9 +2057,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "SynchronizedDef": {
       "type": "object",
@@ -2204,9 +2122,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "TestCaseDef": {
       "type": "object",
@@ -2259,9 +2175,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "TestScenarioDef": {
       "type": "object",
@@ -2314,9 +2228,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "TestSetDef": {
       "type": "object",
@@ -2372,9 +2284,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "ThreadGroupDef": {
       "type": "object",
@@ -2479,9 +2389,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "WhileDef": {
       "type": "object",
@@ -2549,9 +2457,7 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1,
-      "maxProperties": 1
+      "additionalProperties": false
     },
     "ArtefactDef": {
       "type": "object",

@@ -21,7 +21,6 @@ package step.automation.packages;
 import ch.exense.commons.app.Configuration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import step.attachments.FileResolver;
 import step.automation.packages.deserialization.AutomationPackageSerializationRegistry;
 import step.automation.packages.model.ScriptAutomationPackageKeyword;
 import step.automation.packages.yaml.AutomationPackageDescriptorReader;
@@ -45,20 +44,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
+import static step.attachments.FileResolver.AP_RESOURCE_PREFIX;
 import static step.core.Constants.STEP_YAML_SCHEMA_VERSION;
 
 /**
@@ -114,7 +108,7 @@ public abstract class AutomationPackageReader<T extends AutomationPackageArchive
         if (automationPackageArchive.hasAutomationPackageDescriptor()) {
             try (InputStream yamlInputStream = automationPackageArchive.getDescriptorYaml()) {
                 AutomationPackageDescriptorYaml descriptorYaml = getOrCreateDescriptorReader().readAutomationPackageDescriptor(yamlInputStream,
-                    FileResolver.resourceApPathFromPackageBase(automationPackageArchive.getOriginalFile().toURI(), automationPackageArchive.getDescriptorYamlUrl().toURI()), automationPackageArchive.getAutomationPackageName());
+                    resourceApPathFromPackageBase(automationPackageArchive.getOriginalFile().toURI(), automationPackageArchive.getDescriptorYamlUrl().toURI()), automationPackageArchive.getAutomationPackageName());
                 return buildAutomationPackage(descriptorYaml, automationPackageArchive, apVersion, scanAnnotations);
             } catch (URISyntaxException | IOException ex) {
                 throw new AutomationPackageReadingException("Unable to read the automation package", ex);
@@ -202,7 +196,7 @@ public abstract class AutomationPackageReader<T extends AutomationPackageArchive
             if (!upgrade && readDeclaredSchemaVersion(reader, descriptorUrl) == null) {
                 throw new NoAutomationPackageSchemaVersionSetException(STEP_YAML_SCHEMA_VERSION.toString());
             }
-            AutomationPackageDescriptorYaml descriptor = reader.readAutomationPackageDescriptor(inputStream, FileResolver.resourceApPathFromPackageBase(archive.getOriginalFile().toURI(), archive.getDescriptorYamlUrl().toURI()), archive.getOriginalFileName());
+            AutomationPackageDescriptorYaml descriptor = reader.readAutomationPackageDescriptor(inputStream, resourceApPathFromPackageBase(archive.getOriginalFile().toURI(), archive.getDescriptorYamlUrl().toURI()), archive.getOriginalFileName());
             boolean noVersionDeclared = descriptor.getVersion().getValue() == null;
 
             Path descriptorPath = Path.of(descriptorUrl.toURI());
@@ -299,7 +293,7 @@ public abstract class AutomationPackageReader<T extends AutomationPackageArchive
                 for (URL resource : resources) {
                     try (InputStream fragmentYamlStream = AutomationPackageArchive.openStreamWithoutCaching(resource)) {
                         AutomationPackageFragmentYaml referencedFragment = getOrCreateDescriptorReader().readAutomationPackageFragment(fragmentYamlStream,
-                            FileResolver.resourceApPathFromPackageBase(archive.getOriginalFile().toURI(), resource.toURI()), archive.getAutomationPackageName(), packageVersion);
+                            resourceApPathFromPackageBase(archive.getOriginalFile().toURI(), resource.toURI()), archive.getAutomationPackageName(), packageVersion);
                         fragments.add(referencedFragment);
                         try {
                             referencedFragment.setFragmentPath(Path.of(resource.toURI()));
@@ -315,6 +309,19 @@ public abstract class AutomationPackageReader<T extends AutomationPackageArchive
                 }
             }
         }
+    }
+
+    private static String resourceApPathFromPackageBase(URI packageBase, URI resourceUri) {
+        if ("jar".equals(resourceUri.getScheme())) {
+            String ssp = resourceUri.getSchemeSpecificPart();
+            int sep = ssp.indexOf("!/");
+            if (sep < 0) {
+                throw new IllegalArgumentException("Not a jar entry URI: " + resourceUri);
+            }
+            return AP_RESOURCE_PREFIX + ssp.substring(sep + 2);
+        }
+
+        return AP_RESOURCE_PREFIX + packageBase.relativize(resourceUri).getPath();
     }
 
     protected void fillContentSections(AutomationPackageContent targetPackage, AutomationPackageFragmentYaml fragment, T archive) throws AutomationPackageReadingException {

@@ -40,6 +40,8 @@ import step.plans.parser.yaml.schema.YamlPlanJsonSchemaGenerator;
 import java.util.ArrayList;
 import java.util.List;
 
+import static step.core.yaml.schema.YamlJsonSchemaHelper.DEFS_NAME;
+
 public class YamlAutomationPackageSchemaGenerator {
 
     protected final String targetPackage;
@@ -74,7 +76,7 @@ public class YamlAutomationPackageSchemaGenerator {
 
         // prepare definitions to be reused in subschemas (referenced via $ref property)
         JsonObjectBuilder allDefs = prepareDefinitions();
-        topLevelBuilder.add("definitions", allDefs);
+        topLevelBuilder.add(DEFS_NAME, allDefs);
 
         // add properties for top-level
         topLevelBuilder.add("properties", createMainAutomationPackageProperties());

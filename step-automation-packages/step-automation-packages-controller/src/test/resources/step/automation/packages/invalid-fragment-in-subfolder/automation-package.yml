@@ -1,0 +1,5 @@
+version: 1.3.0
+name: "Invalid fragment in subfolder"
+
+fragments:
+  - "plans/invalid plan.yml"
