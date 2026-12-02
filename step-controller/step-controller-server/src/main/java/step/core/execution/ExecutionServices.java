@@ -185,8 +185,16 @@ public class ExecutionServices extends AbstractStepAsyncServices {
     @Secured(right = "execution-write")
     public void setExecutionDescription(@PathParam("id") String id, String description) {
         Execution execution = executionAccessor.get(id);
-        execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, decodeJsonString(description));
-        executionAccessor.save(execution);
+        assertEntityIsEditableInContext(execution);
+        String decodedDescription = decodeJsonString(description);
+        ExecutionContext context = getExecutionRunnable(id);
+        if (context != null) {
+            // A running execution is updated through its ExecutionManager, which serializes all updates of it
+            context.getExecutionManager().updateExecution(e -> e.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, decodedDescription));
+        } else {
+            execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, decodedDescription);
+            executionAccessor.save(execution);
+        }
     }
 
     /**
@@ -213,21 +221,17 @@ public class ExecutionServices extends AbstractStepAsyncServices {
         ExecutionContext context = getExecutionRunnable(executionID);
         if (context != null) {
             if (abortReason != null && !abortReason.isBlank()) {
-                appendToExecutionDescription(executionID, abortReason);
+                context.getExecutionManager().updateExecution(execution -> {
+                    String existingDescription = execution.getCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, String.class);
+                    String newDescription = (existingDescription == null || existingDescription.isBlank())
+                        ? abortReason
+                        : existingDescription + "\n" + abortReason;
+                    execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, newDescription);
+                });
             }
             ExecutionEngineRunner.abort(context);
         }
         return null;
-    }
-
-    private void appendToExecutionDescription(String executionId, String text) {
-        Execution execution = executionAccessor.get(executionId);
-        String existingDescription = execution.getCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, String.class);
-        String newDescription = (existingDescription == null || existingDescription.isBlank())
-            ? text
-            : existingDescription + "\n" + text;
-        execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, newDescription);
-        executionAccessor.save(execution);
     }
 
     @Operation(description = "Force stop the execution with the given execution id.")
