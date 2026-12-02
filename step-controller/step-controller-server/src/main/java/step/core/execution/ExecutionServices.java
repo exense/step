@@ -18,6 +18,8 @@
  ******************************************************************************/
 package step.core.execution;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.PostConstruct;
@@ -37,6 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import step.controller.services.async.AsyncTaskStatus;
 import step.core.access.User;
+import step.core.accessors.DefaultJacksonMapperProvider;
 import step.core.artefacts.reports.ReportNode;
 import step.core.artefacts.reports.aggregated.AggregatedReport;
 import step.core.artefacts.reports.aggregated.AggregatedReportViewBuilder;
@@ -182,8 +185,24 @@ public class ExecutionServices extends AbstractStepAsyncServices {
     @Secured(right = "execution-write")
     public void setExecutionDescription(@PathParam("id") String id, String description) {
         Execution execution = executionAccessor.get(id);
-        execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, description);
+        execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, decodeJsonString(description));
         executionAccessor.save(execution);
+    }
+
+    /**
+     * Jersey reads a String body as raw text, even for application/json. A JSON string literal such as
+     * {@code "line\ntest"} is decoded to its value. Any other body is kept as it is.
+     */
+    private static String decodeJsonString(String body) {
+        if (body == null) {
+            return null;
+        }
+        try {
+            JsonNode node = DefaultJacksonMapperProvider.getObjectMapper().readTree(body);
+            return node != null && node.isTextual() ? node.textValue() : body;
+        } catch (JsonProcessingException e) {
+            return body;
+        }
     }
 
     @Operation(description = "Stops the execution with the given execution id. The optional abort reason is appended to the execution description.")
