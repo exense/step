@@ -29,6 +29,7 @@ public class YamlAutomationPackageSchemaGeneratorTest {
         JsonNode publishedSchema = jsonObjectMapper.readTree(jsonSchemaFile);
         YamlAutomationPackageSchemaGenerator schemaGenerator = new YamlAutomationPackageSchemaGenerator("step", YamlAutomationPackageVersions.ACTUAL_VERSION);
         JsonNode currentSchema = schemaGenerator.generateJsonSchema();
+        
         log.info("GENERATED SCHEMA:");
         log.info(currentSchema.toPrettyString());
 
