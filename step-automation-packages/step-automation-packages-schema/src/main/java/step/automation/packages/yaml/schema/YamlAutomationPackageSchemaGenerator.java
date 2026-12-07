@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.spi.JsonProvider;
 import step.automation.packages.model.AutomationPackageKeyword;
+import step.automation.packages.yaml.model.YamlAutomationPackageDependency;
 import step.plans.automation.AutomationPackagePlainTextPlanJsonSchema;
 import step.parameter.automation.AutomationPackageParameterJsonSchema;
 import step.core.Version;
@@ -133,6 +134,8 @@ public class YamlAutomationPackageSchemaGenerator {
                 .add("items", jsonProvider.createObjectBuilder().add("type", "string"))
         );
 
+        objectBuilder.add(YamlAutomationPackageDependency.DEPENDENCIES_FIELD_NAME, createDependenciesProperty());
+
         for (AutomationPackageJsonSchemaExtension extension : extensions) {
             if (extension.getAdditionalAutomationPackageFields() != null) {
                 for (JsonSchemaExtension additionalField : extension.getAdditionalAutomationPackageFields()) {
@@ -142,6 +145,31 @@ public class YamlAutomationPackageSchemaGenerator {
         }
 
         return objectBuilder;
+    }
+
+    private JsonObjectBuilder createDependenciesProperty() {
+        String sourceFormat = "Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or a local path. "
+            + "Local paths are only supported for local executions and in Step Studio.";
+        JsonObjectBuilder dependencyProperties = jsonProvider.createObjectBuilder()
+            .add(YamlAutomationPackageDependency.PACKAGE_FIELD_NAME, jsonProvider.createObjectBuilder()
+                .add("type", "string")
+                .add("minLength", 1)
+                .add("description", "The automation package. " + sourceFormat + " A local path can be a file or a directory."))
+            .add(YamlAutomationPackageDependency.LIBRARY_FIELD_NAME, jsonProvider.createObjectBuilder()
+                .add("type", "string")
+                .add("minLength", 1)
+                .add("description", "Optional - The library of the automation package. " + sourceFormat + " A local path must be a file."))
+            .add(YamlAutomationPackageDependency.PROJECT_FIELD_NAME, jsonProvider.createObjectBuilder()
+                .add("type", "string")
+                .add("minLength", 1)
+                .add("description", "Optional - The project to deploy the dependency in. Either the same project as the automation package (default) or a global project."));
+        return jsonProvider.createObjectBuilder()
+            .add("type", "array")
+            .add("items", jsonProvider.createObjectBuilder()
+                .add("type", "object")
+                .add("properties", dependencyProperties)
+                .add("required", jsonProvider.createArrayBuilder().add(YamlAutomationPackageDependency.PACKAGE_FIELD_NAME))
+                .add("additionalProperties", false));
     }
 
     private JsonNode fromJakartaToJsonNode(JsonObjectBuilder objectBuilder) throws JsonProcessingException {

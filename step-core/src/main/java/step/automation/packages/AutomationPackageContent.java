@@ -33,6 +33,7 @@ public class AutomationPackageContent {
     private List<Plan> plans = new ArrayList<>();
     private Map<String, List<?>> additionalData = new HashMap<>();
     private Map<String, Object> metadata;
+    private List<AutomationPackageDependencyDeclaration> dependencies = new ArrayList<>();
 
     public String getName() {
         return name;
@@ -80,6 +81,17 @@ public class AutomationPackageContent {
 
     public void setPlans(List<Plan> plans) {
         this.plans = plans;
+    }
+
+    /**
+     * @return the dependencies declared in the descriptor, in declaration order
+     */
+    public List<AutomationPackageDependencyDeclaration> getDependencies() {
+        return dependencies;
+    }
+
+    public void setDependencies(List<AutomationPackageDependencyDeclaration> dependencies) {
+        this.dependencies = Objects.requireNonNull(dependencies, "dependencies must not be null");
     }
 
     public Set<String> getAdditionalFields() {

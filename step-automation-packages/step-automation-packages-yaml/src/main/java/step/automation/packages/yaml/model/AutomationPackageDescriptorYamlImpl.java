@@ -19,8 +19,11 @@
 package step.automation.packages.yaml.model;
 
 import com.fasterxml.jackson.annotation.JacksonInject;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.annotation.OptBoolean;
 import step.core.yaml.PatchingContext;
+import step.core.yaml.deserialization.PatchableYamlList;
 import step.core.yaml.deserialization.PatchableYamlScalarField;
 
 import java.util.HashMap;
@@ -32,10 +35,27 @@ public class AutomationPackageDescriptorYamlImpl extends AbstractAutomationPacka
 
     private Map<String, String> attributes = new HashMap<>();
 
+    private PatchableYamlList<YamlAutomationPackageDependency> dependencies;
 
     public AutomationPackageDescriptorYamlImpl(@JacksonInject(useInput = OptBoolean.FALSE) PatchingContext patchingContext) {
         super(patchingContext);
         name = new PatchableYamlScalarField<>(patchingContext, NAME_FIELD_NAME, null);
+        dependencies = new PatchableYamlList<>(patchingContext, YamlAutomationPackageDependency.DEPENDENCIES_FIELD_NAME);
+    }
+
+    @Override
+    public PatchableYamlList<YamlAutomationPackageDependency> getDependencies() {
+        return dependencies;
+    }
+
+    @JsonSetter(nulls = Nulls.AS_EMPTY)
+    public void setDependencies(PatchableYamlList<YamlAutomationPackageDependency> dependencies) {
+        this.dependencies = dependencies;
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return super.isEmpty() && dependencies.isEmpty();
     }
 
     @Override

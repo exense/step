@@ -18,6 +18,7 @@
  ******************************************************************************/
 package step.automation.packages.yaml.model;
 
+import step.core.yaml.deserialization.PatchableYamlList;
 import step.core.yaml.deserialization.PatchableYamlScalarField;
 
 import java.util.Map;
@@ -30,4 +31,9 @@ public interface AutomationPackageDescriptorYaml extends AutomationPackageFragme
     void setName(PatchableYamlScalarField<String> name);
 
     Map<String, String> getAttributes();
+
+    /**
+     * @return the dependencies of the automation package. Only the descriptor declares them, never a fragment.
+     */
+    PatchableYamlList<YamlAutomationPackageDependency> getDependencies();
 }
