@@ -32,7 +32,6 @@ import step.handlers.javahandler.Keyword;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 
 public class FunctionManagerImpl implements FunctionManager {
 
@@ -80,7 +79,7 @@ public class FunctionManagerImpl implements FunctionManager {
         if (source != null) {
             AbstractFunctionType<Function> type = getFunctionType(source);
             Function target = type.copyFunction(source);
-            Optional.ofNullable(target.getCustomFields()).ifPresent(fields -> fields.remove(AutomationPackageEntity.AUTOMATION_PACKAGE_ID));
+            AutomationPackageEntity.removeAutomationPackageLink(target);
             functionRepository.save(target);
             return target;
         } else {

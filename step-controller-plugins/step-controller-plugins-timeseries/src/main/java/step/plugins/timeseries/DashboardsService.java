@@ -58,8 +58,8 @@ public class DashboardsService extends AbstractEntityServices<DashboardView> { /
         Map<String, Object> customFields = clone.getCustomFields();
         if (customFields != null) {
             customFields.remove(GENERATION_NAME);
-            customFields.remove(AutomationPackageEntity.AUTOMATION_PACKAGE_ID);
         }
+        AutomationPackageEntity.removeAutomationPackageLink(clone);
         save(clone);
         return clone;
     }

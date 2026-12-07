@@ -30,24 +30,11 @@ public class AutomationPackageDependencyDeclarationTest {
 
     @Test
     public void parseMavenCoordinates() {
-        assertEquals(new MavenArtifactIdentifier("ch.exense", "shared", "1.2.0", null, null), maven("mvn:ch.exense:shared:1.2.0"));
-        assertEquals(new MavenArtifactIdentifier("ch.exense", "shared", "1.2.0", "jar-with-dependencies", null),
-            maven("mvn:ch.exense:shared:1.2.0:jar-with-dependencies"));
+        // The Maven parsing itself is covered by MavenArtifactIdentifierTest
         assertEquals(new MavenArtifactIdentifier("ch.exense", "shared", "1.2.0", "tests", "zip"), maven("mvn:ch.exense:shared:1.2.0:tests:zip"));
-        // An empty classifier with a type, as in the CLI
-        assertEquals(new MavenArtifactIdentifier("ch.exense", "shared", "1.2.0", null, "dll"), maven("mvn:ch.exense:shared:1.2.0::dll"));
         // Surrounding spaces are ignored
         assertEquals(new MavenArtifactIdentifier("ch.exense", "shared", "1.2.0", null, null), maven("  mvn:ch.exense:shared:1.2.0 "));
-    }
-
-    @Test
-    public void parseInvalidMavenCoordinates() {
         assertInvalid("mvn:ch.exense:shared", "Expected format");
-        assertInvalid("mvn:ch.exense:shared:1.0:a:b:c", "Expected format");
-        assertInvalid("mvn:ch.exense::1.0", "are required");
-        assertInvalid("mvn::shared:1.0", "are required");
-        assertInvalid("mvn:ch.exense:shared:", "are required");
-        assertInvalid("mvn:ch.exense:shared:1.0:tests:", "type must not be empty");
     }
 
     @Test

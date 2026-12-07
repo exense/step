@@ -20,12 +20,16 @@
  */
 package step.automation.packages.accessor;
 
+import org.bson.types.ObjectId;
 import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageDependencyInfo;
 import step.core.accessors.AbstractAccessor;
 import step.core.collections.Collection;
+import step.core.collections.Filter;
 import step.core.collections.Filters;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 public class AbstractAutomationPackageAccessor extends AbstractAccessor<AutomationPackage> implements AutomationPackageAccessor {
@@ -42,5 +46,23 @@ public class AbstractAutomationPackageAccessor extends AbstractAccessor<Automati
     @Override
     public List<AutomationPackage> findByLibraryResource(String resourceString) {
         return collectionDriver.find(Filters.equals("automationPackageLibraryResource", resourceString), null, null, null, 0).collect(Collectors.toList());
+    }
+
+    @Override
+    public List<AutomationPackage> findDependencies(AutomationPackageDependencyInfo dependencyInfo) {
+        Objects.requireNonNull(dependencyInfo, "dependencyInfo must not be null");
+        String prefix = AutomationPackage.DEPENDENCY_INFO + ".";
+        // A dependency without library only matches the dependency automation packages without library
+        Filter filter = Filters.and(List.of(
+            Filters.equals(prefix + AutomationPackageDependencyInfo.PACKAGE_REFERENCE, dependencyInfo.getPackageReference()),
+            Filters.equals(prefix + AutomationPackageDependencyInfo.LIBRARY_REFERENCE, dependencyInfo.getLibraryReference())));
+        return collectionDriver.find(filter, null, null, null, 0).collect(Collectors.toList());
+    }
+
+    @Override
+    public List<AutomationPackage> findConsumersOfDependency(ObjectId dependencyAutomationPackageId) {
+        Objects.requireNonNull(dependencyAutomationPackageId, "dependencyAutomationPackageId must not be null");
+        return collectionDriver.find(Filters.includes(AutomationPackage.DEPENDENCY_AUTOMATION_PACKAGE_IDS, dependencyAutomationPackageId.toHexString()),
+            null, null, null, 0).collect(Collectors.toList());
     }
 }

@@ -18,12 +18,15 @@
  ******************************************************************************/
 package step.automation.packages;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import step.commons.activation.Expression;
 import step.core.accessors.AbstractTrackedObject;
 import step.core.entities.EntityConstants;
 import step.core.entities.EntityReference;
 import step.core.objectenricher.EnricheableObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class AutomationPackage extends AbstractTrackedObject implements EnricheableObject {
@@ -53,6 +56,18 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
      * whether the keywords from this package should all be executed locally (i.e. on controller)
      */
     private boolean executeFunctionsLocally;
+
+    public static final String DEPENDENCY_AUTOMATION_PACKAGE_IDS = "dependencyAutomationPackageIds";
+    public static final String DEPENDENCY_INFO = "dependencyInfo";
+
+    /**
+     * the ids (hex strings) of the dependency automation packages of this package, in declaration order
+     */
+    private List<String> dependencyAutomationPackageIds = new ArrayList<>();
+    /**
+     * set only if this package is deployed for the dependencies of other automation packages
+     */
+    private AutomationPackageDependencyInfo dependencyInfo;
 
     public AutomationPackage(AutomationPackageStatus status, String versionName, Expression activationExpression,
                              String automationPackageResource, String automationPackageLibraryResource,
@@ -147,6 +162,45 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
 
     public void setAutomationPackageResource(String automationPackageResource) {
         this.automationPackageResource = automationPackageResource;
+    }
+
+    /**
+     * @return the ids (hex strings) of the dependency automation packages of this package, in declaration order.
+     * Declaration order is the lookup priority of their keywords and plans
+     */
+    public List<String> getDependencyAutomationPackageIds() {
+        return dependencyAutomationPackageIds;
+    }
+
+    /**
+     * @param dependencyAutomationPackageIds the ids of the dependency automation packages, in declaration order.
+     *                                       {@code null} means none
+     */
+    public void setDependencyAutomationPackageIds(List<String> dependencyAutomationPackageIds) {
+        this.dependencyAutomationPackageIds = dependencyAutomationPackageIds == null ? new ArrayList<>() : new ArrayList<>(dependencyAutomationPackageIds);
+    }
+
+    /**
+     * @return the identity of this automation package if it is deployed for the dependencies of other automation
+     * packages, {@code null} for a regular automation package
+     */
+    public AutomationPackageDependencyInfo getDependencyInfo() {
+        return dependencyInfo;
+    }
+
+    /**
+     * @param dependencyInfo the identity of this dependency automation package, or {@code null} for a regular one
+     */
+    public void setDependencyInfo(AutomationPackageDependencyInfo dependencyInfo) {
+        this.dependencyInfo = dependencyInfo;
+    }
+
+    /**
+     * @return true if this automation package is deployed for the dependencies of other automation packages
+     */
+    @JsonIgnore
+    public boolean isDependency() {
+        return dependencyInfo != null;
     }
 
     public String getAutomationPackageResourceRevision() {

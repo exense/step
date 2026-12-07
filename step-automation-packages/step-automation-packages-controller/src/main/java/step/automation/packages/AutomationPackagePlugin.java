@@ -50,7 +50,6 @@ import step.resources.ResourceManagerControllerPlugin;
 import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Optional;
 import java.util.function.BiConsumer;
 
 import static step.automation.packages.AutomationPackageLocks.AUTOMATION_PACKAGE_READ_LOCK_TIMEOUT_SECS;
@@ -135,9 +134,8 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
 
         @Override
         public void accept(Object o, ImportContext importContext) {
-            if (o instanceof AbstractIdentifiableObject) {
-                AbstractIdentifiableObject entity = (AbstractIdentifiableObject) o;
-                Optional.ofNullable(entity.getCustomFields()).ifPresent(fields -> fields.remove(AutomationPackageEntity.AUTOMATION_PACKAGE_ID));
+            if (o instanceof AbstractIdentifiableObject entity) {
+                AutomationPackageEntity.removeAutomationPackageLink(entity);
             }
         }
     }

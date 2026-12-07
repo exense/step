@@ -39,7 +39,6 @@ import step.parameter.ParameterScope;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.StreamSupport;
 
 
@@ -144,7 +143,7 @@ public class ParameterServices extends AbstractEntityServices<Parameter> {
         Parameter newParameter = parameterAccessor.get(new ObjectId(id));
         newParameter.setId(new ObjectId());
         //Remove link to AP
-        Optional.ofNullable(newParameter.getCustomFields()).ifPresent(fields -> fields.remove(AutomationPackageEntity.AUTOMATION_PACKAGE_ID));
+        AutomationPackageEntity.removeAutomationPackageLink(newParameter);
         auditLog("clone", newParameter, Map.of("key", newParameter.getKey()));
         return save(newParameter, sourceParameter);
     }

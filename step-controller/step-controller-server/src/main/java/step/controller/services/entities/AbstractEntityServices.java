@@ -207,8 +207,8 @@ public abstract class AbstractEntityServices<T extends AbstractIdentifiableObjec
             Map<String, Object> customFields = organizableObject.getCustomFields();
             if (customFields != null) {
                 customFields.remove(CUSTOM_FIELD_LOCKED);
-                customFields.remove(AutomationPackageEntity.AUTOMATION_PACKAGE_ID);
             }
+            AutomationPackageEntity.removeAutomationPackageLink(organizableObject);
         }
         // Save the cloned entity
         assertEntityIsEditableInContext(clonedEntity);

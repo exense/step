@@ -48,36 +48,9 @@ public sealed interface AutomationPackageDependencySource
             throw new IllegalArgumentException("Managed libraries are not supported for automation package dependencies: " + trimmed);
         }
         if (MavenArtifactIdentifier.isMvnIdentifierShortString(trimmed)) {
-            return new Maven(parseMavenCoordinates(trimmed));
+            return new Maven(MavenArtifactIdentifier.fromShortString(trimmed));
         }
         return new LocalFile(trimmed);
-    }
-
-    private static MavenArtifactIdentifier parseMavenCoordinates(String shortString) {
-        // The limit -1 keeps the trailing empty parts, so that 'mvn:g:a:v:' is reported as invalid
-        String[] parts = shortString.split(":", -1);
-        if (parts.length < 4 || parts.length > 6) {
-            throw new IllegalArgumentException("Invalid Maven coordinates '" + shortString
-                + "'. Expected format: mvn:groupId:artifactId:version[:classifier[:type]]");
-        }
-        String groupId = parts[1].trim();
-        String artifactId = parts[2].trim();
-        String version = parts[3].trim();
-        if (groupId.isEmpty() || artifactId.isEmpty() || version.isEmpty()) {
-            throw new IllegalArgumentException("Invalid Maven coordinates '" + shortString
-                + "'. The groupId, the artifactId and the version are required");
-        }
-        String classifier = parts.length >= 5 ? emptyToNull(parts[4]) : null;
-        String type = parts.length == 6 ? emptyToNull(parts[5]) : null;
-        if (parts.length == 6 && type == null) {
-            throw new IllegalArgumentException("Invalid Maven coordinates '" + shortString + "'. The type must not be empty");
-        }
-        return new MavenArtifactIdentifier(groupId, artifactId, version, classifier, type);
-    }
-
-    private static String emptyToNull(String value) {
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**
