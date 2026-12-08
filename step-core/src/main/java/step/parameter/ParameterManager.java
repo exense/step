@@ -21,6 +21,7 @@ package step.parameter;
 import ch.exense.commons.app.Configuration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import step.automation.packages.AutomationPackageEntity;
 import step.commons.activation.Activator;
 import step.core.accessors.Accessor;
 import step.core.dynamicbeans.DynamicBeanResolver;
@@ -33,10 +34,12 @@ import step.core.plugins.exceptions.PluginCriticalException;
 import javax.script.Bindings;
 import javax.script.SimpleBindings;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class ParameterManager {
 
@@ -114,24 +117,51 @@ public class ParameterManager {
      * anything that ends up in a report, a REST response or the database
      */
     public Map<String, Parameter> getAllParameters(Map<String, Object> contextBindings, ObjectPredicate objectPredicate) {
+        return getAllParameters(contextBindings, objectPredicate, null, List.of());
+    }
+
+    /**
+     * Selects the best matching parameter per key, by priority and activation expression.
+     * <p>
+     * The parameters of dependency automation packages are only added if explicitly listed in dependencyPackageIds.
+     * Between candidates of equal priority, the parameter of the given automation package comes first, then the ones of
+     * its dependencies in declaration order, then the others (database order).
+     *
+     * @param automationPackageId   the automation package of the executed plan, {@code null} if none
+     * @param dependencyPackageIds  the ids of its dependency automation packages, in declaration order
+     */
+    public Map<String, Parameter> getAllParameters(Map<String, Object> contextBindings, ObjectPredicate objectPredicate,
+                                                   String automationPackageId, List<String> dependencyPackageIds) {
+        Objects.requireNonNull(dependencyPackageIds, "dependencyPackageIds must not be null");
         Map<String, Parameter> result = new HashMap<>();
         Bindings bindings = contextBindings != null ? new SimpleBindings(contextBindings) : null;
 
-        Map<String, List<Parameter>> parameterMap = new HashMap<String, List<Parameter>>();
+        Map<String, List<Parameter>> parameterMap = new HashMap<>();
         parameterAccessor.getAll().forEachRemaining(p -> {
-            if (objectPredicate == null || objectPredicate.test(p)) {
-                List<Parameter> parameters = parameterMap.get(p.key);
-                if (parameters == null) {
-                    parameters = new ArrayList<>();
-                    parameterMap.put(p.key, parameters);
-                }
-                parameters.add(p);
+            String parameterPackageId = p.getCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, String.class);
+            boolean undeclaredDependency = AutomationPackageEntity.isDependencyEntity(p)
+                && (parameterPackageId == null || !dependencyPackageIds.contains(parameterPackageId));
+            if ((objectPredicate == null || objectPredicate.test(p)) && !undeclaredDependency) {
+                parameterMap.computeIfAbsent(p.key, key -> new ArrayList<>()).add(p);
             }
         });
 
+        // findBestMatch sorts by priority with a stable sort: this order only decides between equal priorities
+        Comparator<Parameter> byAutomationPackage = Comparator.comparingInt(p -> {
+            String parameterPackageId = p.getCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, String.class);
+            if (parameterPackageId == null) {
+                return Integer.MAX_VALUE;
+            } else if (parameterPackageId.equals(automationPackageId)) {
+                return 0;
+            } else {
+                int dependencyIndex = dependencyPackageIds.indexOf(parameterPackageId);
+                return dependencyIndex >= 0 ? 1 + dependencyIndex : Integer.MAX_VALUE;
+            }
+        });
 
         for (String key : parameterMap.keySet()) {
             List<Parameter> parameters = parameterMap.get(key);
+            parameters.sort(byAutomationPackage);
             Parameter bestMatch = Activator.findBestMatch(bindings, parameters, defaultScriptEngine);
             if (bestMatch != null) {
                 result.put(key, bestMatch);

@@ -372,7 +372,7 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
     }
 
     private AutomationPackage dependencyOf(AutomationPackage consumer, int index) {
-        return automationPackageAccessor.get(new ObjectId(consumer.getDependencyAutomationPackageIds().get(index)));
+        return automationPackageAccessor.get(consumer.getDependencyAutomationPackageIds().get(index));
     }
 
     private static List<String> names(List<? extends AbstractOrganizableObject> entities) {

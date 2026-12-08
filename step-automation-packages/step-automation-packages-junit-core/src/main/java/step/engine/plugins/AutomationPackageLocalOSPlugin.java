@@ -21,7 +21,9 @@ package step.engine.plugins;
 import step.automation.packages.*;
 import step.automation.packages.deserialization.AutomationPackageSerializationRegistry;
 import step.automation.packages.yaml.YamlAutomationPackageVersions;
+import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.core.execution.AbstractExecutionEngineContext;
+import step.core.execution.ExecutionContext;
 import step.core.execution.ExecutionEngineContext;
 import step.core.plugins.Plugin;
 import step.functions.accessor.FunctionAccessor;
@@ -81,4 +83,17 @@ public class AutomationPackageLocalOSPlugin extends AbstractExecutionEnginePlugi
         }
     }
 
+
+    /**
+     * Gives the executions the accessor of the local automation package manager: objects of the engine context are
+     * not visible in the execution contexts. The executions read the dependencies of the automation packages from it.
+     */
+    @Override
+    public void initializeExecutionContext(ExecutionEngineContext executionEngineContext, ExecutionContext executionContext) {
+        super.initializeExecutionContext(executionEngineContext, executionContext);
+        AutomationPackageManager automationPackageManager = executionEngineContext.get(AutomationPackageManager.class);
+        if (executionEngineContext.getOperationMode().isLocal() && automationPackageManager != null) {
+            executionContext.computeIfAbsent(AutomationPackageAccessor.class, k -> automationPackageManager.getAutomationPackageAccessor());
+        }
+    }
 }

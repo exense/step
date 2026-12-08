@@ -18,7 +18,6 @@
  ******************************************************************************/
 package step.core.execution;
 
-import step.automation.packages.AutomationPackageEntity;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -27,6 +26,11 @@ public class ExecutionContextBindings {
 
     public static final String BINDING_RESOURCE_MANAGER = "resourceManager";
     public static final String BINDING_AP = "automationPackageId";
+    /**
+     * The ids (hex strings) of the dependency automation packages of the current automation package
+     * ({@link #BINDING_AP}), in declaration order
+     */
+    public static final String BINDING_AP_DEPENDENCIES = "automationPackageDependencyIds";
     public static final String CONFIG_KEY_ALLOW_SENSITIVE_GROOVY_BINDINGS = "tec.expressions.allow.sensitive.groovy.bindings";
 
 
@@ -53,9 +57,12 @@ public class ExecutionContextBindings {
         bindings.putAll(context.getVariablesManager().getAllVariables());
         //Add plan, useful for activation expression and not sensitive
         bindings.put("plan", context.getPlan());
-        //Add the current AP id in context, used for the function and plan selection criteria (priority to keywords and plans from same package)
-        if (context.getPlan() != null && context.getPlan().getCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID) != null) {
-            bindings.put(BINDING_AP, context.getPlan().getCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID));
+        // The current automation package and its dependencies select the keywords and plans: entities of the current
+        // package first, then entities of its dependencies. Other dependency entities are never selected
+        String currentAutomationPackageId = AutomationPackageExecutionScope.getCurrentAutomationPackageId(context);
+        if (currentAutomationPackageId != null) {
+            bindings.put(BINDING_AP, currentAutomationPackageId);
+            bindings.put(BINDING_AP_DEPENDENCIES, AutomationPackageExecutionScope.of(context).getDependencyIds(currentAutomationPackageId));
         }
         return bindings;
     }

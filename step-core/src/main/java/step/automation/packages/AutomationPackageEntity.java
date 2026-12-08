@@ -47,7 +47,15 @@ public class AutomationPackageEntity extends Entity<AutomationPackage, Automatio
     }
 
     public static Map<String, String> getAutomationPackageIdCriteria(ObjectId automationPackageId) {
-        return Map.of(getAutomationPackageTrackingField(), automationPackageId.toString());
+        return getAutomationPackageIdCriteria(automationPackageId.toString());
+    }
+
+    /**
+     * @param automationPackageId the id (hex string) of an automation package
+     * @return the criteria selecting the entities of this automation package
+     */
+    public static Map<String, String> getAutomationPackageIdCriteria(String automationPackageId) {
+        return Map.of(getAutomationPackageTrackingField(), Objects.requireNonNull(automationPackageId, "automationPackageId must not be null"));
     }
 
     public static String getAutomationPackageTrackingField() {

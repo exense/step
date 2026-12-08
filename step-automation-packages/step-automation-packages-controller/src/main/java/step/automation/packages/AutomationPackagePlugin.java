@@ -34,6 +34,9 @@ import step.core.controller.ControllerSetting;
 import step.core.controller.ControllerSettingAccessor;
 import step.core.controller.ControllerSettingPlugin;
 import step.core.deployment.ObjectHookControllerPlugin;
+import step.core.execution.model.ExecutionNoticeSeverity;
+import step.core.execution.notices.ExecutionNoticeManager;
+import step.core.execution.notices.ExecutionNoticeType;
 import step.core.imports.ImportContext;
 import step.core.objectenricher.ObjectHookRegistry;
 import step.core.plugins.AbstractControllerPlugin;
@@ -77,6 +80,7 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
     private File stagingResourcesRoot;
     private AutomationPackageReaderRegistry automationPackageReaderRegistry;
     private File apResourceCacheRoot;
+    private ExecutionNoticeManager executionNoticeManager;
 
     @Override
     public void serverStart(GlobalContext context) throws Exception {
@@ -87,6 +91,16 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
             AUTOMATION_PACKAGE_READ_LOCK_TIMEOUT_SECS_DEFAULT);
         automationPackageLocks = new AutomationPackageLocks(readLockTimeout);
         context.put(AutomationPackageLocks.class, automationPackageLocks);
+
+        executionNoticeManager = context.get(ExecutionNoticeManager.class);
+        if (executionNoticeManager != null) {
+            executionNoticeManager.register(new ExecutionNoticeType(
+                AutomationPackageExecutionPlugin.IGNORED_DEPENDENCY_PARAMETERS_NOTICE_TYPE_ID,
+                "Automation packages",
+                ExecutionNoticeSeverity.WARNING,
+                "The parameters of the dependencies {dependencies} of the automation package <b>{automationPackage}</b> are ignored: " +
+                    "this execution did not start from a plan of this automation package. Its keywords may fail without these parameters."));
+        }
 
         // for table services we use the extended AutomationPackage object containing more information about linked resources
         Collection<AutomationPackageTableRecord> extendedCollection = context.getCollectionFactory().getCollection(AutomationPackageEntity.entityName, AutomationPackageTableRecord.class);
@@ -241,7 +255,7 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
     @Override
     public ExecutionEnginePlugin getExecutionEnginePlugin() {
         return new AutomationPackageExecutionPlugin(automationPackageLocks, packageAccessor,
-            apResourceCacheRoot, automationPackageReaderRegistry);
+            apResourceCacheRoot, automationPackageReaderRegistry, executionNoticeManager);
     }
 
     private static class MavenConfigProviderImpl implements AutomationPackageMavenConfig.ConfigProvider {

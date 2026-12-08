@@ -47,6 +47,7 @@ import step.core.artefacts.reports.resolvedplan.ResolvedChildren;
 import step.core.dynamicbeans.DynamicJsonObjectResolver;
 import step.core.dynamicbeans.DynamicJsonValueResolver;
 import step.core.execution.ExecutionContext;
+import step.core.execution.AutomationPackageExecutionScope;
 import step.core.execution.ExecutionContextBindings;
 import step.core.execution.ExecutionContextWrapper;
 import step.core.json.JsonProviderCache;
@@ -126,6 +127,7 @@ public class CallFunctionHandler extends ArtefactHandler<CallFunction, CallFunct
             Function function = getFunction(testArtefact);
             if (function instanceof CompositeFunction) {
                 Plan plan = ((CompositeFunction) function).getPlan();
+                AutomationPackageExecutionScope.enter(context, parentNode, function);
                 delegateCreateReportSkeleton(plan.getRoot(), parentNode);
             } else {
                 FunctionGroupContext functionGroupContext = getFunctionGroupContext();
