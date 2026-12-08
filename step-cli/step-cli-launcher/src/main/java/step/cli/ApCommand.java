@@ -1,12 +1,11 @@
 package step.cli;
 
-import ch.exense.commons.io.FileHelper;
 import picocli.CommandLine;
 import step.agents.provisioning.local.LocalAgentProvisioningConfiguration;
 import step.automation.packages.AutomationPackageArchive;
+import step.automation.packages.AutomationPackageDirectoryArchiver;
 import step.automation.packages.AutomationPackageFromFolderProvider;
 import step.automation.packages.AutomationPackageReadingException;
-import step.automation.packages.apignore.ApIgnoreFileFilter;
 import step.cli.parameters.ApDeployParameters;
 import step.cli.parameters.ApExecuteParameters;
 import step.core.Constants;
@@ -14,7 +13,6 @@ import step.core.maven.MavenArtifactIdentifier;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -23,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static picocli.CommandLine.Option.NULL_VALUE;
@@ -69,19 +66,13 @@ public class ApCommand extends BaseCommand {
                         checkApDirectory(file);
                     }
 
-                    Function<File, Boolean> fileFilter = null;
-                    ApIgnoreFileFilter apIgnore = ApIgnoreFileFilter.of(file.toPath());
-                    if (apIgnore != null) {
-                        fileFilter = candidate -> apIgnore.accept(candidate.toPath());
-                    }
-
-                    File tempDirectory = Files.createTempDirectory("stepcli").toFile();
-                    tempDirectory.deleteOnExit();
-                    File tempFile = new File(tempDirectory, file.getName() + ".stz");
-                    tempFile.deleteOnExit();
-                    StepConsole.log.info("Preparing AP archive: {}", tempFile.getAbsolutePath());
-                    FileHelper.zip(file, tempFile, fileFilter);
-                    return tempFile;
+                    File archive = AutomationPackageDirectoryArchiver.pack(file);
+                    // The archive is in a temporary directory of its own. Registered in this order, the archive is
+                    // deleted before its directory
+                    archive.getParentFile().deleteOnExit();
+                    archive.deleteOnExit();
+                    StepConsole.log.info("Prepared AP archive: {}", archive.getAbsolutePath());
+                    return archive;
                 } else {
                     return file;
                 }
