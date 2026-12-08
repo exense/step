@@ -66,8 +66,8 @@ public class LayeredAutomationPackageAccessor extends LayeredAccessor<Automation
     }
 
     @Override
-    public List<AutomationPackage> findConsumersOfDependency(ObjectId dependencyAutomationPackageId) {
-        return layeredStreamMerge(accessor -> ((AutomationPackageAccessor) accessor).findConsumersOfDependency(dependencyAutomationPackageId).stream())
+    public List<AutomationPackage> findConsumersOfDependency(ObjectId automationPackageDependencyId) {
+        return layeredStreamMerge(accessor -> ((AutomationPackageAccessor) accessor).findConsumersOfDependency(automationPackageDependencyId).stream())
             .collect(Collectors.toList());
     }
 }

@@ -26,6 +26,9 @@ import step.core.plugins.AbstractControllerPlugin;
 import step.core.plugins.Plugin;
 import step.framework.server.tables.Table;
 import step.framework.server.tables.TableRegistry;
+import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.table.AutomationPackageDependencyTableFilter;
+import step.automation.packages.AutomationPackageEntity;
 
 @Plugin()
 public class ResourceManagerControllerPlugin extends AbstractControllerPlugin {
@@ -36,7 +39,10 @@ public class ResourceManagerControllerPlugin extends AbstractControllerPlugin {
 
         Collection<Resource> collectionDriver = context.getCollectionFactory().getCollection(EntityConstants.resources,
             Resource.class);
-        context.get(TableRegistry.class).register(EntityConstants.resources, new Table<>(collectionDriver, null, true));
+        context.get(TableRegistry.class).register(EntityConstants.resources, new Table<>(collectionDriver, null, true)
+            .withTableFiltersFactory(new AutomationPackageDependencyTableFilter(() -> context.get(AutomationPackageAccessor.class))));
+        // "Export all" exports what the tables show. Dependency entities referenced by exported entities are still exported
+        context.getEntityManager().registerExportAllFilters(EntityConstants.resources, AutomationPackageEntity.excludeDependencyEntitiesFilter());
     }
 
     public static String getResourceDir(Configuration configuration) {

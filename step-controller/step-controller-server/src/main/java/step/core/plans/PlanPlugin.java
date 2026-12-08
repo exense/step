@@ -34,6 +34,9 @@ import step.framework.server.tables.TableRegistry;
 import step.plans.parser.yaml.YamlPlanReader;
 import step.plugins.screentemplating.*;
 import step.plugins.table.settings.*;
+import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.table.AutomationPackageDependencyTableFilter;
+import step.automation.packages.AutomationPackageEntity;
 
 import java.util.List;
 import java.util.Optional;
@@ -89,12 +92,15 @@ public class PlanPlugin extends AbstractControllerPlugin {
         context.put(PlanTypeRegistry.class, planTypeRegistry);
         context.getServiceRegistrationCallback().registerService(PlanServices.class);
         Collection<Plan> collection = context.getCollectionFactory().getCollection(EntityConstants.plans, Plan.class);
+        AutomationPackageDependencyTableFilter dependencyFilter = new AutomationPackageDependencyTableFilter(() -> context.get(AutomationPackageAccessor.class));
         context.get(TableRegistry.class).register(EntityConstants.plans, new Table<>(collection, "plan-read", true)
-            .withTableFiltersFactory(e -> Filters.equals("visible", true))
+            .withTableFiltersFactory(tableParameters -> Filters.and(List.of(Filters.equals("visible", true), dependencyFilter.apply(tableParameters))))
             .withResultItemEnricher(new ActivableEntityTableEnricher<>()));
 
         context.getEntityManager().registerExportHook(new ModifyPlanAtExportHook());
-        context.getEntityManager().registerExportAllFilters(EntityConstants.plans, Filters.equals("visible", true));
+        // "Export all" exports what the table shows. Dependency plans called by exported plans are still exported
+        context.getEntityManager().registerExportAllFilters(EntityConstants.plans,
+            Filters.and(List.of(Filters.equals("visible", true), AutomationPackageEntity.excludeDependencyEntitiesFilter())));
     }
 
     @Override

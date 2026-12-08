@@ -225,7 +225,7 @@ public class AutomationPackageExecutionScopeTest {
         automationPackage.setId(new ObjectId(id));
         automationPackage.addAttribute(AbstractOrganizableObject.NAME, name);
         automationPackage.setDependencyInfo(dependencyInfo);
-        automationPackage.setDependencyAutomationPackageIds(List.of(dependencyIds));
+        automationPackage.setAutomationPackageDependencyIds(List.of(dependencyIds));
         return automationPackage;
     }
 
@@ -274,7 +274,7 @@ public class AutomationPackageExecutionScopeTest {
         }
 
         @Override
-        public List<AutomationPackage> findConsumersOfDependency(ObjectId dependencyAutomationPackageId) {
+        public List<AutomationPackage> findConsumersOfDependency(ObjectId automationPackageDependencyId) {
             throw new UnsupportedOperationException();
         }
     }

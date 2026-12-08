@@ -19,7 +19,14 @@
 package step.core.execution;
 
 
+import org.bson.types.ObjectId;
+import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageEntity;
+import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.accessors.AbstractIdentifiableObject;
+
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ExecutionContextBindings {
@@ -27,7 +34,7 @@ public class ExecutionContextBindings {
     public static final String BINDING_RESOURCE_MANAGER = "resourceManager";
     public static final String BINDING_AP = "automationPackageId";
     /**
-     * The ids (hex strings) of the dependency automation packages of the current automation package
+     * The ids (hex strings) of the automation package dependencies of the current automation package
      * ({@link #BINDING_AP}), in declaration order
      */
     public static final String BINDING_AP_DEPENDENCIES = "automationPackageDependencyIds";
@@ -36,6 +43,48 @@ public class ExecutionContextBindings {
 
     // Static lazy-loaded configuration value
     private static volatile Boolean allowSensitiveGroovyBindings;
+
+    /**
+     * Adds an automation package and its dependencies to bindings built outside an execution, e.g. by the plan editor.
+     * Plans and keywords are then looked up as in an execution of a plan of this automation package.
+     *
+     * @param bindings            the bindings, possibly {@code null}. They are not modified
+     * @param automationPackageId the id of the automation package, possibly {@code null}. It may come from a client:
+     *                            an invalid or unknown id adds nothing
+     * @param accessor            the automation package accessor, {@code null} if there is none
+     * @return a copy of the bindings with {@link #BINDING_AP} and {@link #BINDING_AP_DEPENDENCIES}. The given bindings
+     * if there is no automation package to add
+     */
+    public static Map<String, Object> withAutomationPackage(Map<String, Object> bindings, String automationPackageId,
+                                                            AutomationPackageAccessor accessor) {
+        if (automationPackageId == null || accessor == null || !ObjectId.isValid(automationPackageId)) {
+            return bindings;
+        }
+        AutomationPackage automationPackage = accessor.get(automationPackageId);
+        if (automationPackage == null) {
+            return bindings;
+        }
+        Map<String, Object> result = (bindings == null) ? new HashMap<>() : new HashMap<>(bindings);
+        result.put(BINDING_AP, automationPackageId);
+        result.put(BINDING_AP_DEPENDENCIES, List.copyOf(automationPackage.getAutomationPackageDependencyIds()));
+        return result;
+    }
+
+    /**
+     * Returns the bindings to look up the plans and keywords called by an entity, as in an execution. They contain the
+     * automation package of the entity ({@link #BINDING_AP}) and its dependencies ({@link #BINDING_AP_DEPENDENCIES}).
+     *
+     * @param entity   an entity, possibly {@code null}
+     * @param accessor the automation package accessor, {@code null} if there is none
+     * @return the bindings, or {@code null} if the entity belongs to no automation package
+     */
+    public static Map<String, Object> ofAutomationPackageEntity(Object entity, AutomationPackageAccessor accessor) {
+        if (!(entity instanceof AbstractIdentifiableObject identifiableObject)) {
+            return null;
+        }
+        String automationPackageId = identifiableObject.getCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, String.class);
+        return withAutomationPackage(null, automationPackageId, accessor);
+    }
 
     public static Map<String, Object> get(ExecutionContext context) {
         // Thread-safe lazy initialization of static configuration value

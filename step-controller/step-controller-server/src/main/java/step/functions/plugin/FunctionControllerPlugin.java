@@ -56,6 +56,9 @@ import step.plugins.table.settings.TableSettingsAccessor;
 import step.plugins.table.settings.TableSettingsBuilder;
 import step.plugins.table.settings.TableSettingsPlugin;
 import step.resources.ResourceManagerControllerPlugin;
+import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.table.AutomationPackageDependencyTableFilter;
+import step.automation.packages.AutomationPackageEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -92,7 +95,9 @@ public class FunctionControllerPlugin extends AbstractControllerPlugin {
         SelectorHelper selectorHelper = new SelectorHelper(dynamicJsonObjectResolver);
         final FunctionLocator functionLocator = new FunctionLocator(functionAccessor, selectorHelper);
         EntityManager entityManager = context.getEntityManager();
-        entityManager.register(new FunctionEntity(functionAccessor, functionLocator, entityManager));
+        entityManager.register(new FunctionEntity(functionAccessor, functionLocator, entityManager, () -> context.get(AutomationPackageAccessor.class)));
+        // "Export all" exports what the tables show. Dependency entities referenced by exported entities are still exported
+        entityManager.registerExportAllFilters(EntityConstants.functions, AutomationPackageEntity.excludeDependencyEntitiesFilter());
         context.put(FunctionManager.class, functionManager);
         context.put(FunctionTypeRegistry.class, functionTypeRegistry);
         context.put(FunctionEditorRegistry.class, editorRegistry);
@@ -105,6 +110,7 @@ public class FunctionControllerPlugin extends AbstractControllerPlugin {
         Collection<Function> functionCollection = context.getCollectionFactory()
             .getCollection(EntityConstants.functions, Function.class);
         tableRegistry.register(EntityConstants.functions, new Table<>(functionCollection, "kw-read", true)
+            .withTableFiltersFactory(new AutomationPackageDependencyTableFilter(() -> context.get(AutomationPackageAccessor.class)))
             .withResultListFactory(() -> new ArrayList<>() {
             })
             .withResultItemEnricher(new ActivableEntityTableEnricher<>()));

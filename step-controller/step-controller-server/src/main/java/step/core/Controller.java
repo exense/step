@@ -19,6 +19,7 @@
 package step.core;
 
 import ch.exense.commons.app.Configuration;
+import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.artefacts.handlers.PlanLocator;
 import step.artefacts.handlers.SelectorHelper;
 import step.commons.activation.Activator;
@@ -223,7 +224,7 @@ public class Controller {
                 new AbstractAccessor(context.getCollectionFactory().getCollection("beans", Bean.class)),
                 Bean.class))
             .register(new Entity<>(EntityConstants.executions, context.getExecutionAccessor(), Execution.class))
-            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager))
+            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager, () -> context.get(AutomationPackageAccessor.class)))
             .register(new Entity<>(EntityConstants.reports, context.getReportAccessor(), ReportNode.class))
             .register(new ScheduleEntity(context.getScheduleAccessor(), ExecutiontTaskParameters.class, entityManager))
             .register(new Entity<>(EntityConstants.tasks, context.getScheduleAccessor(), ExecutiontTaskParameters.class))

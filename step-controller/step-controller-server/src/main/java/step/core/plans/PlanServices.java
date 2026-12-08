@@ -49,6 +49,8 @@ import step.framework.server.Session;
 import step.framework.server.security.Secured;
 import step.framework.server.security.SecuredContext;
 import step.plans.parser.yaml.YamlPlanReader;
+import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.execution.ExecutionContextBindings;
 
 import java.io.ByteArrayInputStream;
 import java.util.*;
@@ -227,8 +229,11 @@ public class PlanServices extends AbstractEntityServices<Plan> {
         SelectorHelper selectorHelper = new SelectorHelper(dynamicJsonObjectResolver);
         PlanLocator planLocator = new PlanLocator(getContext().getPlanAccessor(), selectorHelper);
         ObjectPredicate objectPredicate = objectPredicateFactory.getObjectPredicate(getSession());
+        // Select the called plan as an execution of this plan would: the automation package of this plan and its
+        // dependencies come first
+        Map<String, Object> bindings = ExecutionContextBindings.ofAutomationPackageEntity(plan, getContext().get(AutomationPackageAccessor.class));
         try {
-            result = planLocator.selectPlan(artefact, objectPredicate, null);
+            result = planLocator.selectPlan(artefact, objectPredicate, bindings);
         } catch (RuntimeException e) {
             logLookupError(artefact, e);
         }
@@ -259,12 +264,19 @@ public class PlanServices extends AbstractEntityServices<Plan> {
     public static class LookupCallPlanRequest {
         public CallPlan callPlan;
         public Map<String, Object> bindings;
+        /**
+         * The automation package of the edited plan, {@code null} for none. Its plans and the plans of its
+         * dependencies are selected first, as in an execution
+         */
+        public String automationPackageId;
 
         @JsonCreator
         public LookupCallPlanRequest(@JsonProperty("callPlan") CallPlan callPlan,
-                                     @JsonProperty("bindings") Map<String, Object> bindings) {
+                                     @JsonProperty("bindings") Map<String, Object> bindings,
+                                     @JsonProperty("automationPackageId") String automationPackageId) {
             this.callPlan = callPlan;
             this.bindings = bindings;
+            this.automationPackageId = automationPackageId;
         }
     }
 
@@ -283,7 +295,9 @@ public class PlanServices extends AbstractEntityServices<Plan> {
         PlanLocator planLocator = new PlanLocator(getContext().getPlanAccessor(), selectorHelper);
         Session<User> session = getSession();
         ObjectPredicate objectPredicate = objectPredicateFactory.getObjectPredicate(session);
-        Map<String, Object> contextBindings = enrichBindingsWithSession(session, lookupCallPlanRequest.bindings);
+        Map<String, Object> contextBindings = ExecutionContextBindings.withAutomationPackage(
+            enrichBindingsWithSession(session, lookupCallPlanRequest.bindings), lookupCallPlanRequest.automationPackageId,
+            getContext().get(AutomationPackageAccessor.class));
         try {
             result = planLocator.selectPlan(lookupCallPlanRequest.callPlan, objectPredicate, contextBindings);
         } catch (RuntimeException e) {

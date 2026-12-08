@@ -58,6 +58,8 @@ import step.functions.services.GetTokenHandleParameter;
 import step.functions.type.FunctionTypeException;
 import step.functions.type.SetupFunctionException;
 import step.grid.TokenWrapper;
+import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.execution.ExecutionContextBindings;
 
 import java.util.HashMap;
 import java.util.List;
@@ -144,7 +146,9 @@ public abstract class AbstractFunctionServices extends AbstractEntityServices<Fu
         try {
             ObjectPredicate objectPredicate = objectPredicateFactory.getObjectPredicate(getSession());
             Session<User> session = getSession();
-            Map<String, Object> contextBindings = enrichBindingsWithSession(session, lookupCallFunctionRequest.bindings);
+            Map<String, Object> contextBindings = ExecutionContextBindings.withAutomationPackage(
+                enrichBindingsWithSession(session, lookupCallFunctionRequest.bindings), lookupCallFunctionRequest.automationPackageId,
+                getContext().get(AutomationPackageAccessor.class));
             function = functionLocator.getFunction(lookupCallFunctionRequest.callFunction, objectPredicate, contextBindings);
         } catch (RuntimeException e) {
             logLookupError(lookupCallFunctionRequest.callFunction, e);
@@ -155,12 +159,19 @@ public abstract class AbstractFunctionServices extends AbstractEntityServices<Fu
     public static class LookupCallFunctionRequest {
         public CallFunction callFunction;
         public Map<String, Object> bindings;
+        /**
+         * The automation package of the edited plan or composite keyword, {@code null} for none. Its keywords and the
+         * keywords of its dependencies are selected first, as in an execution
+         */
+        public String automationPackageId;
 
         @JsonCreator
         public LookupCallFunctionRequest(@JsonProperty("callFunction") CallFunction callFunction,
-                                         @JsonProperty("bindings") Map<String, Object> bindings) {
+                                         @JsonProperty("bindings") Map<String, Object> bindings,
+                                         @JsonProperty("automationPackageId") String automationPackageId) {
             this.callFunction = callFunction;
             this.bindings = bindings;
+            this.automationPackageId = automationPackageId;
         }
     }
 

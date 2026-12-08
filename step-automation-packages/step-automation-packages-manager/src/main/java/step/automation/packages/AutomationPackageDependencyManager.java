@@ -45,13 +45,13 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Resolves the dependencies declared by an automation package (each one is reused if it is already deployed,
- * deployed otherwise), and deletes the dependency automation packages that no automation package declares anymore.
+ * deployed otherwise), and deletes the automation package dependencies that no automation package declares anymore.
  * <p>
  * Two in-memory mechanisms keep this consistent within one controller, as {@link AutomationPackageLocks} does:
  * <ul>
  *     <li>One lock per dependency (package and library). It is held while a dependency is searched and deployed, and
  *     while it is checked and deleted. Two deployments therefore never deploy the same dependency twice.</li>
- *     <li>One reservation per dependency automation package. A deployment reserves the dependencies it resolves until
+ *     <li>One reservation per automation package dependency. A deployment reserves the dependencies it resolves until
  *     its automation package is saved or its deployment failed. A reserved dependency is never deleted, even if no
  *     saved automation package declares it yet.</li>
  * </ul>
@@ -85,7 +85,7 @@ class AutomationPackageDependencyManager {
      * @param content            the content of the automation package declaring the dependencies
      * @param consumerParameters the deployment parameters of that automation package
      * @return the resolved dependencies
-     * @throws AutomationPackageManagerException if a dependency cannot be resolved. The dependency automation packages
+     * @throws AutomationPackageManagerException if a dependency cannot be resolved. The automation package dependencies
      *                                           deployed until then are rolled back
      */
     ResolvedDependencies resolveDependencies(AutomationPackageContent content, AutomationPackageUpdateParameter consumerParameters) {
@@ -130,12 +130,12 @@ class AutomationPackageDependencyManager {
                 ObjectId dependencyId;
                 if (existingDependency.isPresent()) {
                     dependencyId = existingDependency.get().getId();
-                    logger.info("Reusing the dependency automation package {} ({}).", description, dependencyId);
+                    logger.info("Reusing the automation package dependency {} ({}).", description, dependencyId);
                 } else {
                     dependencyParameters.creationCheck.run();
                     dependencyId = deployDependency(dependencyInfo, packageSource, librarySource, dependencyParameters);
                     resolvedDependencies.deployedIds.add(dependencyId);
-                    logger.info("Deployed the dependency automation package {} ({}).", description, dependencyId);
+                    logger.info("Deployed the automation package dependency {} ({}).", description, dependencyId);
                 }
                 reserve(dependencyId);
                 resolvedDependencies.reservedIds.add(dependencyId);
@@ -226,11 +226,11 @@ class AutomationPackageDependencyManager {
     }
 
     /**
-     * Deletes the given dependency automation packages that no automation package declares anymore. No write access
+     * Deletes the given automation package dependencies that no automation package declares anymore. No write access
      * is checked: this is housekeeping following the deletion or update of the automation packages declaring them. A
      * dependency used by running executions is deleted once they are done.
      *
-     * @param dependencyIds the ids (hex strings) of the dependency automation packages to check
+     * @param dependencyIds the ids (hex strings) of the automation package dependencies to check
      */
     void deleteUnusedDependencies(Collection<String> dependencyIds) {
         Objects.requireNonNull(dependencyIds, "dependencyIds must not be null");
@@ -253,20 +253,20 @@ class AutomationPackageDependencyManager {
                 if (isReserved(dependencyId) || !accessor.findConsumersOfDependency(dependencyId).isEmpty()) {
                     return;
                 }
-                deleted = manager.tryDeleteDependencyAutomationPackage(dependency);
+                deleted = manager.tryDeleteAutomationPackageDependency(dependency);
             } finally {
                 dependencyLock.unlock();
             }
             if (deleted) {
-                logger.info("Deleted the dependency automation package '{}' ({}): no automation package declares it anymore.", name, dependencyId);
+                logger.info("Deleted the automation package dependency '{}' ({}): no automation package declares it anymore.", name, dependencyId);
             } else if (attempt < MAX_DELAYED_DELETION_ATTEMPTS) {
-                logger.info("The unused dependency automation package '{}' ({}) will be deleted once the executions using it are done.", name, dependencyId);
+                logger.info("The unused automation package dependency '{}' ({}) will be deleted once the executions using it are done.", name, dependencyId);
                 manager.runWhenNotUsedByExecutions(dependencyId, () -> deleteIfUnused(dependencyId, attempt + 1));
             } else {
-                logger.warn("The unused dependency automation package '{}' ({}) could not be deleted: executions keep using it.", name, dependencyId);
+                logger.warn("The unused automation package dependency '{}' ({}) could not be deleted: executions keep using it.", name, dependencyId);
             }
         } catch (RuntimeException e) {
-            logger.error("Unable to delete the unused dependency automation package {}", dependencyId, e);
+            logger.error("Unable to delete the unused automation package dependency {}", dependencyId, e);
         }
     }
 
@@ -297,7 +297,8 @@ class AutomationPackageDependencyManager {
         private boolean ended = false;
 
         /**
-         * @return the ids (hex strings) of the dependency automation packages, in declaration order, without duplicates
+         * @return the ids (hex strings) of the automation package dependencies, in declaration order, without
+         * duplicates
          */
         List<String> getDependencyIds() {
             return List.copyOf(dependencyIds);
@@ -315,7 +316,7 @@ class AutomationPackageDependencyManager {
         }
 
         /**
-         * Releases the reservations and deletes the dependency automation packages deployed for this deployment,
+         * Releases the reservations and deletes the automation package dependencies deployed for this deployment,
          * after the deployment of the declaring automation package failed. A dependency another automation package
          * started using meanwhile is kept.
          */

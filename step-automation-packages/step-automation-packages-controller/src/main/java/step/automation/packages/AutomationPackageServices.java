@@ -120,6 +120,32 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
         }
     }
 
+    @Operation(description = "Returns the dependencies of the given automation package, in declaration order.")
+    @GET
+    @Path("/{id}/dependencies")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secured(right = "automation-package-read")
+    public List<AutomationPackage> getAutomationPackageDependencies(@PathParam("id") String id) {
+        try {
+            return automationPackageManager.getDependencies(new ObjectId(id), getObjectPredicate());
+        } catch (Exception e) {
+            throw new ControllerServiceException(e.getMessage());
+        }
+    }
+
+    @Operation(description = "Returns the automation packages that declare the given automation package dependency.")
+    @GET
+    @Path("/{id}/consumers")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secured(right = "automation-package-read")
+    public List<AutomationPackage> getAutomationPackageConsumers(@PathParam("id") String id) {
+        try {
+            return automationPackageManager.getConsumers(new ObjectId(id), getObjectPredicate());
+        } catch (Exception e) {
+            throw new ControllerServiceException(e.getMessage());
+        }
+    }
+
     private void auditLog(String operation, ObjectId apId) {
         if (apId != null) {
             auditLog(operation, apId.toString());
@@ -647,9 +673,13 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     @GET
     @Path("{id}/entities")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secured(right = "automation-package-read")
     public Map<String, List<? extends AbstractOrganizableObject>> listEntities(@PathParam("id") String id) {
         try {
-            return automationPackageManager.getAllEntities(new ObjectId(id));
+            ObjectId automationPackageId = new ObjectId(id);
+            // Fails if the automation package is not readable, e.g. belongs to another project
+            automationPackageManager.getAutomationPackageById(automationPackageId, getObjectPredicate());
+            return automationPackageManager.getAllEntities(automationPackageId);
         } catch (AutomationPackageManagerException e) {
             throw new ControllerServiceException(e.getMessage());
         }

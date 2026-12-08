@@ -36,7 +36,7 @@ public class LocatorHelper {
                 entitiesFromSameAP.add(entity);
                 break;
             }
-            // The entities of a dependency AP are only selected if the current AP declares it
+            // The entities of an AP dependency are only selected if the current AP declares it
             if (AutomationPackageEntity.isDependencyEntity(entity)) {
                 if (dependencyApIds.contains(entityApId)) {
                     entitiesFromDependencies.add(entity);

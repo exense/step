@@ -347,8 +347,37 @@ public class AutomationPackageManager {
     }
 
     /**
-     * @return the regular automation package with the given name. Dependency automation packages are not found by
-     * name: they are identified by their package and library, and several of them may have the same name
+     * @param automationPackageId the id of an automation package, readable in the context of the predicate
+     * @param objectPredicate     the read access
+     * @return the dependencies of this automation package that are readable in this context, in declaration order
+     */
+    public List<AutomationPackage> getDependencies(ObjectId automationPackageId, ObjectPredicate objectPredicate) {
+        Objects.requireNonNull(objectPredicate, "objectPredicate must not be null");
+        AutomationPackage automationPackage = getAutomationPackageById(automationPackageId, objectPredicate);
+        return automationPackage.getAutomationPackageDependencyIds().stream()
+            .map(automationPackageAccessor::get)
+            .filter(Objects::nonNull)
+            .filter(objectPredicate)
+            .toList();
+    }
+
+    /**
+     * @param dependencyId    the id of an automation package dependency, readable in the context of the predicate
+     * @param objectPredicate the read access
+     * @return the automation packages declaring it, readable in this context. A dependency of a global project may also
+     * be declared by automation packages of other projects, which are not returned
+     */
+    public List<AutomationPackage> getConsumers(ObjectId dependencyId, ObjectPredicate objectPredicate) {
+        Objects.requireNonNull(objectPredicate, "objectPredicate must not be null");
+        getAutomationPackageById(dependencyId, objectPredicate);
+        return automationPackageAccessor.findConsumersOfDependency(dependencyId).stream()
+            .filter(objectPredicate)
+            .toList();
+    }
+
+    /**
+     * @return the regular automation package with the given name. Automation package dependencies are not found by
+     * name. They are identified by their package and library, and several of them may have the same name
      */
     public AutomationPackage getAutomationPackageByName(String name, ObjectPredicate objectPredicate) {
         Stream<AutomationPackage> stream = StreamSupport.stream(automationPackageAccessor.findManyByAttributes(Map.of(AbstractOrganizableObject.NAME, name)), false)
@@ -382,7 +411,7 @@ public class AutomationPackageManager {
         if (!tryDeleteAutomationPackage(automationPackage, actorUser, writeAccessValidator)) {
             throw new AutomationPackageManagerException("Automation package cannot be removed while executions using it are running.");
         }
-        dependencyManager.deleteUnusedDependencies(automationPackage.getDependencyAutomationPackageIds());
+        dependencyManager.deleteUnusedDependencies(automationPackage.getAutomationPackageDependencyIds());
     }
 
     /**
@@ -405,14 +434,14 @@ public class AutomationPackageManager {
     }
 
     /**
-     * Deletes a dependency automation package as housekeeping, without access checks. Only called once no automation
+     * Deletes an automation package dependency as housekeeping, without access checks. Only called once no automation
      * package declares it anymore.
      *
      * @return false if executions using it are running, true once it is deleted
      */
-    boolean tryDeleteDependencyAutomationPackage(AutomationPackage dependency) {
+    boolean tryDeleteAutomationPackageDependency(AutomationPackage dependency) {
         if (!dependency.isDependency()) {
-            throw new IllegalArgumentException(getLogRepresentation(dependency) + " is not a dependency automation package");
+            throw new IllegalArgumentException(getLogRepresentation(dependency) + " is not an automation package dependency");
         }
         return tryDeleteAutomationPackage(dependency, null, WriteAccessValidator.NO_CHECKS_VALIDATOR);
     }
@@ -559,17 +588,17 @@ public class AutomationPackageManager {
             AutomationPackage oldPackage;
             if (!deployingDependency) {
                 // A regular automation package is found by its explicit id or by its name. The search by name skips
-                // the dependency automation packages
+                // the automation package dependencies
                 oldPackage = findOldPackage(parameters.explicitOldId, parameters.objectPredicate, packageContent);
                 if (oldPackage != null && oldPackage.isDependency()) {
                     throw new AutomationPackageManagerException("The automation package " + getLogRepresentation(oldPackage)
                         + " is a dependency of other automation packages and cannot be updated directly.");
                 }
             } else if (parameters.reloading) {
-                // A dependency automation package is only updated when its resources are reloaded, by its explicit id
+                // An automation package dependency is only updated when its resources are reloaded, by its explicit id
                 oldPackage = getAutomationPackageById(parameters.explicitOldId, parameters.objectPredicate);
             } else {
-                // Otherwise a dependency automation package is always created: an existing one is reused instead of
+                // Otherwise an automation package dependency is always created: an existing one is reused instead of
                 // updated, by the dependency manager
                 oldPackage = null;
             }
@@ -625,11 +654,11 @@ public class AutomationPackageManager {
 
             if (deployingDependency) {
                 if (!packageContent.getDependencies().isEmpty()) {
-                    log.warn("The dependencies declared by the dependency automation package '{}' are ignored: only direct dependencies are resolved.", packageName);
+                    log.warn("The dependencies declared by the automation package dependency '{}' are ignored: only direct dependencies are resolved.", packageName);
                 }
             } else {
                 resolvedDependencies = dependencyManager.resolveDependencies(packageContent, parameters);
-                newPackage.setDependencyAutomationPackageIds(resolvedDependencies.getDependencyIds());
+                newPackage.setAutomationPackageDependencyIds(resolvedDependencies.getDependencyIds());
             }
 
             // prepare staging collections
@@ -728,8 +757,8 @@ public class AutomationPackageManager {
             }
             // Delete the dependencies the old package declared and the new one doesn't, unless other packages declare them
             if (oldPackage != null) {
-                List<String> removedDependencies = new ArrayList<>(oldPackage.getDependencyAutomationPackageIds());
-                removedDependencies.removeAll(newPackage.getDependencyAutomationPackageIds());
+                List<String> removedDependencies = new ArrayList<>(oldPackage.getAutomationPackageDependencyIds());
+                removedDependencies.removeAll(newPackage.getAutomationPackageDependencyIds());
                 dependencyManager.deleteUnusedDependencies(removedDependencies);
             }
             //Reload linked packaged if not already in a reloading state. Also, cleanup unused and outdated revision of the resources
@@ -1123,7 +1152,7 @@ public class AutomationPackageManager {
         List<HookEntry> hookEntries = new ArrayList<>();
         for (String additionalField : packageContent.getAdditionalFields()) {
             if (newPackage.isDependency() && !isSupportedForDependencies(additionalField)) {
-                log.warn("The '{}' of the dependency automation package '{}' are ignored: they are not supported for dependencies.",
+                log.warn("The '{}' of the automation package dependency '{}' are ignored: they are not supported for dependencies.",
                     additionalField, packageContent.getName());
                 continue;
             }

@@ -32,7 +32,7 @@ public class ImportExportAutomationPackageTest extends AbstractAutomationPackage
     public void before() {
         super.before();
         entityManager = createEntityManager(getMockedEncryptionManager(), resourceManager, parameterAccessor, planAccessor
-            , functionAccessor, resourceManager.getResourceAccessor(), resourceManager.getResourceRevisionAccessor());
+            , functionAccessor, resourceManager.getResourceAccessor(), resourceManager.getResourceRevisionAccessor(), automationPackageAccessor);
 
         migrationManager = createMigrationManager();
     }

@@ -25,6 +25,7 @@ import step.resources.Resource;
 public class AutomationPackageTableRecord extends AutomationPackage {
     private Resource automationPackageResourceObj;
     private Resource automationPackageLibraryResourceObj;
+    private Integer consumerCount;
 
     public AutomationPackageTableRecord() {
     }
@@ -43,5 +44,17 @@ public class AutomationPackageTableRecord extends AutomationPackage {
 
     public void setAutomationPackageLibraryResourceObj(Resource automationPackageLibraryResourceObj) {
         this.automationPackageLibraryResourceObj = automationPackageLibraryResourceObj;
+    }
+
+    /**
+     * @return for an automation package dependency, the number of automation packages declaring it, in all projects.
+     * {@code null} for a regular automation package
+     */
+    public Integer getConsumerCount() {
+        return consumerCount;
+    }
+
+    public void setConsumerCount(Integer consumerCount) {
+        this.consumerCount = consumerCount;
     }
 }

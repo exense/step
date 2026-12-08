@@ -53,9 +53,9 @@ public class AutomationPackageDependencyModelTest {
     @Test
     public void dependencyIdsAreNeverNull() {
         AutomationPackage automationPackage = new AutomationPackage();
-        assertEquals(List.of(), automationPackage.getDependencyAutomationPackageIds());
-        automationPackage.setDependencyAutomationPackageIds(null);
-        assertEquals(List.of(), automationPackage.getDependencyAutomationPackageIds());
+        assertEquals(List.of(), automationPackage.getAutomationPackageDependencyIds());
+        automationPackage.setAutomationPackageDependencyIds(null);
+        assertEquals(List.of(), automationPackage.getAutomationPackageDependencyIds());
         assertFalse(automationPackage.isDependency());
     }
 
@@ -69,12 +69,12 @@ public class AutomationPackageDependencyModelTest {
         String dependencyId2 = new ObjectId().toHexString();
 
         AutomationPackage consumer = new AutomationPackage();
-        consumer.setDependencyAutomationPackageIds(List.of(dependencyId1, dependencyId2));
+        consumer.setAutomationPackageDependencyIds(List.of(dependencyId1, dependencyId2));
         JsonNode consumerJson = mapper.readTree(mapper.writeValueAsString(consumer));
-        assertEquals(dependencyId2, consumerJson.get(AutomationPackage.DEPENDENCY_AUTOMATION_PACKAGE_IDS).get(1).asText());
+        assertEquals(dependencyId2, consumerJson.get(AutomationPackage.AUTOMATION_PACKAGE_DEPENDENCY_IDS).get(1).asText());
         assertFalse(consumerJson.has("dependency"));
         AutomationPackage readConsumer = mapper.treeToValue(consumerJson, AutomationPackage.class);
-        assertEquals(List.of(dependencyId1, dependencyId2), readConsumer.getDependencyAutomationPackageIds());
+        assertEquals(List.of(dependencyId1, dependencyId2), readConsumer.getAutomationPackageDependencyIds());
         assertFalse(readConsumer.isDependency());
 
         AutomationPackage dependency = new AutomationPackage();
@@ -93,7 +93,7 @@ public class AutomationPackageDependencyModelTest {
     @Test
     public void legacyStoredForm() throws Exception {
         AutomationPackage legacy = DefaultJacksonMapperProvider.getObjectMapper().readValue("{\"versionName\":\"1.0\"}", AutomationPackage.class);
-        assertEquals(List.of(), legacy.getDependencyAutomationPackageIds());
+        assertEquals(List.of(), legacy.getAutomationPackageDependencyIds());
         assertNull(legacy.getDependencyInfo());
         assertFalse(legacy.isDependency());
     }

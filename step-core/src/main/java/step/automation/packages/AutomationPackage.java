@@ -57,13 +57,13 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
      */
     private boolean executeFunctionsLocally;
 
-    public static final String DEPENDENCY_AUTOMATION_PACKAGE_IDS = "dependencyAutomationPackageIds";
+    public static final String AUTOMATION_PACKAGE_DEPENDENCY_IDS = "automationPackageDependencyIds";
     public static final String DEPENDENCY_INFO = "dependencyInfo";
 
     /**
-     * the ids (hex strings) of the dependency automation packages of this package, in declaration order
+     * the ids (hex strings) of the automation package dependencies of this package, in declaration order
      */
-    private List<String> dependencyAutomationPackageIds = new ArrayList<>();
+    private List<String> automationPackageDependencyIds = new ArrayList<>();
     /**
      * set only if this package is deployed for the dependencies of other automation packages
      */
@@ -165,19 +165,19 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
     }
 
     /**
-     * @return the ids (hex strings) of the dependency automation packages of this package, in declaration order.
+     * @return the ids (hex strings) of the automation package dependencies of this package, in declaration order.
      * Declaration order is the lookup priority of their keywords and plans
      */
-    public List<String> getDependencyAutomationPackageIds() {
-        return dependencyAutomationPackageIds;
+    public List<String> getAutomationPackageDependencyIds() {
+        return automationPackageDependencyIds;
     }
 
     /**
-     * @param dependencyAutomationPackageIds the ids of the dependency automation packages, in declaration order.
+     * @param automationPackageDependencyIds the ids of the automation package dependencies, in declaration order.
      *                                       {@code null} means none
      */
-    public void setDependencyAutomationPackageIds(List<String> dependencyAutomationPackageIds) {
-        this.dependencyAutomationPackageIds = dependencyAutomationPackageIds == null ? new ArrayList<>() : new ArrayList<>(dependencyAutomationPackageIds);
+    public void setAutomationPackageDependencyIds(List<String> automationPackageDependencyIds) {
+        this.automationPackageDependencyIds = automationPackageDependencyIds == null ? new ArrayList<>() : new ArrayList<>(automationPackageDependencyIds);
     }
 
     /**
@@ -189,7 +189,7 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
     }
 
     /**
-     * @param dependencyInfo the identity of this dependency automation package, or {@code null} for a regular one
+     * @param dependencyInfo the identity of this automation package dependency, or {@code null} for a regular one
      */
     public void setDependencyInfo(AutomationPackageDependencyInfo dependencyInfo) {
         this.dependencyInfo = dependencyInfo;

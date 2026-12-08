@@ -118,7 +118,7 @@ public class AutomationPackageExecutionScope {
      * Read once per execution and automation package: a change of the dependencies during the execution is not seen.
      *
      * @param automationPackageId the id of an automation package
-     * @return the ids of its dependency automation packages, in declaration order. Empty if the automation package is
+     * @return the ids of its automation package dependencies, in declaration order. Empty if the automation package is
      * unknown, or if the execution has no automation package accessor
      */
     public List<String> getDependencyIds(String automationPackageId) {
@@ -132,7 +132,7 @@ public class AutomationPackageExecutionScope {
             return List.of();
         }
         AutomationPackage automationPackage = accessor.get(automationPackageId);
-        return automationPackage == null ? List.of() : List.copyOf(automationPackage.getDependencyAutomationPackageIds());
+        return automationPackage == null ? List.of() : List.copyOf(automationPackage.getAutomationPackageDependencyIds());
     }
 
     /**

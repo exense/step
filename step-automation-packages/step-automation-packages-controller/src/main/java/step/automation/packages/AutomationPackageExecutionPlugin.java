@@ -106,7 +106,7 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
     }
 
     /**
-     * Takes the read locks of the dependency automation packages of the executed automation package, so that they
+     * Takes the read locks of the automation package dependencies of the executed automation package, so that they
      * are not deleted during the execution. Only called once the executed automation package is locked: when its lock
      * is bypassed, the execution holding it also holds the locks of its dependencies.
      */
@@ -119,17 +119,17 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
         }
         List<String> lockedDependencyIds = new ArrayList<>();
         automationPackageExecutionContext.context.put(EXECUTION_CONTEXT_DEPENDENCY_LOCK_IDS, lockedDependencyIds);
-        for (String dependencyId : automationPackage.getDependencyAutomationPackageIds()) {
+        for (String dependencyId : automationPackage.getAutomationPackageDependencyIds()) {
             if (automationPackageLocks.tryReadLock(dependencyId)) {
                 lockedDependencyIds.add(dependencyId);
             } else {
                 // The locks taken so far are released in finalizeExecutionContext
-                throw new PluginCriticalException("Timeout while acquiring lock on the dependency automation package with id " + dependencyId
+                throw new PluginCriticalException("Timeout while acquiring lock on the automation package dependency with id " + dependencyId
                     + " of the automation package with id " + automationPackageId + ". This usually means that an update of this dependency is on-going and took more than the property " +
                     AUTOMATION_PACKAGE_READ_LOCK_TIMEOUT_SECS + " (default " + AUTOMATION_PACKAGE_READ_LOCK_TIMEOUT_SECS_DEFAULT + " seconds)");
             }
         }
-        debugLog(automationPackageExecutionContext, "Acquired read locks on the dependency automation packages " + lockedDependencyIds + ".");
+        debugLog(automationPackageExecutionContext, "Acquired read locks on the automation package dependencies " + lockedDependencyIds + ".");
     }
 
     /**
@@ -159,7 +159,7 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
             for (Object dependencyId : lockedDependencyIds) {
                 automationPackageLocks.readUnlock((String) dependencyId);
             }
-            debugLog(automationPackageExecutionContext, "Released read locks on the dependency automation packages " + lockedDependencyIds + ".");
+            debugLog(automationPackageExecutionContext, "Released read locks on the automation package dependencies " + lockedDependencyIds + ".");
         }
         Object lockId = executionContext.get(EXECUTION_CONTEXT_LOCK_ID);
         if (lockId instanceof String) {

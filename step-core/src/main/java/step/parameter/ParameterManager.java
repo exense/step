@@ -123,12 +123,12 @@ public class ParameterManager {
     /**
      * Selects the best matching parameter per key, by priority and activation expression.
      * <p>
-     * The parameters of dependency automation packages are only added if explicitly listed in dependencyPackageIds.
+     * The parameters of automation package dependencies are only added if explicitly listed in dependencyPackageIds.
      * Between candidates of equal priority, the parameter of the given automation package comes first, then the ones of
      * its dependencies in declaration order, then the others (database order).
      *
      * @param automationPackageId   the automation package of the executed plan, {@code null} if none
-     * @param dependencyPackageIds  the ids of its dependency automation packages, in declaration order
+     * @param dependencyPackageIds  the ids of its automation package dependencies, in declaration order
      */
     public Map<String, Parameter> getAllParameters(Map<String, Object> contextBindings, ObjectPredicate objectPredicate,
                                                    String automationPackageId, List<String> dependencyPackageIds) {

@@ -35,7 +35,7 @@ public class AutomationPackageEntity extends Entity<AutomationPackage, Automatio
     public static final String AUTOMATION_PACKAGE_ID = "automationPackageId";
     public static final String AUTOMATION_PACKAGE_FILE_NAME = "automationPackageFileName";
     /**
-     * Custom field set to {@code true} on the entities of a dependency automation package (plans, keywords,
+     * Custom field set to {@code true} on the entities of an automation package dependency (plans, keywords,
      * parameters and resources), which hides them from the lists
      */
     public static final String AUTOMATION_PACKAGE_DEPENDENCY = "automationPackageDependency";
@@ -67,14 +67,14 @@ public class AutomationPackageEntity extends Entity<AutomationPackage, Automatio
     }
 
     /**
-     * @return the field marking the entities of a dependency automation package
+     * @return the field marking the entities of an automation package dependency
      */
     public static String getAutomationPackageDependencyTrackingField() {
         return "customFields." + AUTOMATION_PACKAGE_DEPENDENCY;
     }
 
     /**
-     * @return a filter excluding the entities of dependency automation packages. It also matches the entities without
+     * @return a filter excluding the entities of automation package dependencies. It also matches the entities without
      * the marker, so that existing data needs no migration
      */
     public static Filter excludeDependencyEntitiesFilter() {
@@ -83,7 +83,7 @@ public class AutomationPackageEntity extends Entity<AutomationPackage, Automatio
 
     /**
      * @param entity an entity, possibly {@code null}
-     * @return true if the entity belongs to a dependency automation package
+     * @return true if the entity belongs to an automation package dependency
      */
     public static boolean isDependencyEntity(AbstractIdentifiableObject entity) {
         return entity != null && Boolean.TRUE.equals(entity.getCustomField(AUTOMATION_PACKAGE_DEPENDENCY));

@@ -52,7 +52,7 @@ public class AbstractAutomationPackageAccessor extends AbstractAccessor<Automati
     public List<AutomationPackage> findDependencies(AutomationPackageDependencyInfo dependencyInfo) {
         Objects.requireNonNull(dependencyInfo, "dependencyInfo must not be null");
         String prefix = AutomationPackage.DEPENDENCY_INFO + ".";
-        // A dependency without library only matches the dependency automation packages without library
+        // A dependency without library only matches the automation package dependencies without library
         Filter filter = Filters.and(List.of(
             Filters.equals(prefix + AutomationPackageDependencyInfo.PACKAGE_REFERENCE, dependencyInfo.getPackageReference()),
             Filters.equals(prefix + AutomationPackageDependencyInfo.LIBRARY_REFERENCE, dependencyInfo.getLibraryReference())));
@@ -60,9 +60,9 @@ public class AbstractAutomationPackageAccessor extends AbstractAccessor<Automati
     }
 
     @Override
-    public List<AutomationPackage> findConsumersOfDependency(ObjectId dependencyAutomationPackageId) {
-        Objects.requireNonNull(dependencyAutomationPackageId, "dependencyAutomationPackageId must not be null");
-        return collectionDriver.find(Filters.includes(AutomationPackage.DEPENDENCY_AUTOMATION_PACKAGE_IDS, dependencyAutomationPackageId.toHexString()),
+    public List<AutomationPackage> findConsumersOfDependency(ObjectId automationPackageDependencyId) {
+        Objects.requireNonNull(automationPackageDependencyId, "automationPackageDependencyId must not be null");
+        return collectionDriver.find(Filters.includes(AutomationPackage.AUTOMATION_PACKAGE_DEPENDENCY_IDS, automationPackageDependencyId.toHexString()),
             null, null, null, 0).collect(Collectors.toList());
     }
 }

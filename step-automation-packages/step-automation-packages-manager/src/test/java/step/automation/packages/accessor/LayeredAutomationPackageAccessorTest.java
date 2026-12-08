@@ -166,7 +166,7 @@ public class LayeredAutomationPackageAccessorTest {
 
     private static AutomationPackage saveConsumer(AutomationPackageAccessor accessor, AutomationPackage... dependencies) {
         AutomationPackage consumer = new AutomationPackage();
-        consumer.setDependencyAutomationPackageIds(Arrays.stream(dependencies).map(d -> d.getId().toHexString()).toList());
+        consumer.setAutomationPackageDependencyIds(Arrays.stream(dependencies).map(d -> d.getId().toHexString()).toList());
         return accessor.save(consumer);
     }
 

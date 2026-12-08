@@ -25,25 +25,26 @@ import step.core.objectenricher.WriteAccessValidator;
 import java.util.Objects;
 
 /**
- * The parameters to reuse or deploy a dependency automation package. The access parameters (enricher, read predicate,
+ * The parameters to reuse or deploy an automation package dependency. The access parameters (enricher, read predicate,
  * write validator, user) are used to deploy it, e.g. in the target project.
  */
 public class AutomationPackageDependencyParameters extends AutomationPackageAccessParameters {
 
     /**
-     * Filter applied to the existing dependency automation packages with the same package and library. The first one
+     * Filter applied to the existing automation package dependencies with the same package and library. The first one
      * matching it is reused, e.g. the one of the target project.
      */
     public final ObjectPredicate existingDependencyFilter;
 
     /**
-     * Run before a new dependency automation package is deployed. Throws if the deployment is not allowed, e.g. if the
+     * Run before a new automation package dependency is deployed. Throws if the deployment is not allowed, e.g. if the
      * user cannot deploy in the target project.
      */
     public final Runnable creationCheck;
 
     /**
-     * @param enricher                 the enricher of the dependency automation package and its entities, {@code null} for none
+     * @param enricher                 the enricher of the automation package dependency and its entities, {@code null}
+     *                                 for none
      * @param objectPredicate          the read access used to deploy the dependency
      * @param writeAccessValidator     the write access used to deploy the dependency
      * @param actorUser                the user deploying the automation package declaring the dependency

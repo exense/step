@@ -14,7 +14,7 @@ import java.util.Map;
 public interface AutomationPackageHook<T> {
 
     /**
-     * @return true if the entities of this hook are also deployed for dependency automation packages. The entities of
+     * @return true if the entities of this hook are also deployed for automation package dependencies. The entities of
      * the other hooks (schedules, alerting rules...) are not supported for dependencies and are ignored
      */
     default boolean isSupportedForDependencies() {

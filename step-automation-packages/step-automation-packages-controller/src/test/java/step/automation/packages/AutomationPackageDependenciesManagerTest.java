@@ -78,13 +78,13 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
 
         AutomationPackage consumer = automationPackageAccessor.get(consumerId);
         assertFalse(consumer.isDependency());
-        assertEquals(1, consumer.getDependencyAutomationPackageIds().size());
+        assertEquals(1, consumer.getAutomationPackageDependencyIds().size());
 
         AutomationPackage dependency = dependencyOf(consumer, 0);
         assertTrue(dependency.isDependency());
         assertEquals(new AutomationPackageDependencyInfo(SHARED_V1, null), dependency.getDependencyInfo());
         assertEquals("shared", dependency.getAttribute(AbstractOrganizableObject.NAME));
-        assertEquals(List.of(), dependency.getDependencyAutomationPackageIds());
+        assertEquals(List.of(), dependency.getAutomationPackageDependencyIds());
 
         // Keywords, plans and parameters are deployed, linked and marked
         List<Plan> plans = manager.getPackagePlans(dependency.getId());
@@ -142,7 +142,7 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
         // The update keeps the id of consumerA, which now uses v2. v1 is not used anymore
         assertEquals(consumerA, deploy(consumerPackage("consumerA", SHARED_V2)));
         assertFalse(exists(v1.getId()));
-        assertEquals(List.of(v2.getId().toHexString()), automationPackageAccessor.get(consumerA).getDependencyAutomationPackageIds());
+        assertEquals(List.of(v2.getId().toHexString()), automationPackageAccessor.get(consumerA).getAutomationPackageDependencyIds());
         assertEquals(Set.of(consumerA, consumerB), consumerIds(v2.getId()));
 
         // Redeploying without change reuses the dependency
@@ -159,7 +159,7 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
         AutomationPackage consumer = automationPackageAccessor.get(deploy(consumerPackage("consumer1", OTHER, SHARED_V1, OTHER)));
 
         // The duplicate declaration is ignored
-        assertEquals(2, consumer.getDependencyAutomationPackageIds().size());
+        assertEquals(2, consumer.getAutomationPackageDependencyIds().size());
         assertEquals("other", dependencyOf(consumer, 0).getAttribute(AbstractOrganizableObject.NAME));
         assertEquals("shared", dependencyOf(consumer, 1).getAttribute(AbstractOrganizableObject.NAME));
     }
@@ -304,6 +304,57 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
     }
 
     @Test
+    public void dependenciesAndConsumersAreListedWhenReadable() throws IOException {
+        publish(SHARED_V1, dependencyPackage("shared", "v1"));
+        publish(OTHER, dependencyPackage("other", "v1"));
+        ObjectId consumer1 = deploy(consumerPackage("consumer1", OTHER, SHARED_V1));
+        ObjectId consumer2 = deploy(consumerPackage("consumer2", SHARED_V1));
+        AutomationPackage other = dependencyOf(automationPackageAccessor.get(consumer1), 0);
+        AutomationPackage shared = dependencyOf(automationPackageAccessor.get(consumer1), 1);
+
+        assertEquals(List.of(other.getId(), shared.getId()), ids(manager.getDependencies(consumer1, o -> true)));
+        assertEquals(Set.of(consumer1, consumer2), Set.copyOf(ids(manager.getConsumers(shared.getId(), o -> true))));
+
+        // Only what is readable is returned, e.g. the automation packages of the current project
+        ObjectPredicate withoutConsumer2AndOther = o -> !((AutomationPackage) o).getId().equals(consumer2) && !((AutomationPackage) o).getId().equals(other.getId());
+        assertEquals(List.of(shared.getId()), ids(manager.getDependencies(consumer1, withoutConsumer2AndOther)));
+        assertEquals(List.of(consumer1), ids(manager.getConsumers(shared.getId(), withoutConsumer2AndOther)));
+        assertThrows(AutomationPackageManagerException.class, () -> manager.getConsumers(other.getId(), withoutConsumer2AndOther));
+    }
+
+    @Test
+    public void theAutomationPackageTableHidesDependenciesByDefault() throws IOException {
+        publish(SHARED_V1, dependencyPackage("shared", "v1"));
+        ObjectId consumer = deploy(consumerPackage("consumer1", SHARED_V1));
+        ObjectId dependency = dependencyOf(automationPackageAccessor.get(consumer), 0).getId();
+
+        assertEquals(Set.of(consumer), findInTable(null));
+        assertEquals(Set.of(consumer), findInTable(new AutomationPackageTableParameters()));
+        AutomationPackageTableParameters includingDependencies = new AutomationPackageTableParameters();
+        includingDependencies.setIncludeDependencies(true);
+        assertEquals(Set.of(consumer, dependency), findInTable(includingDependencies));
+
+        // A dependency shows the number of automation packages declaring it
+        AutomationPackageTableTransformer transformer = new AutomationPackageTableTransformer(resourceManager, automationPackageAccessor);
+        AutomationPackageTableRecord dependencyRecord = new AutomationPackageTableRecord();
+        dependencyRecord.setId(dependency);
+        dependencyRecord.setDependencyInfo(new AutomationPackageDependencyInfo(SHARED_V1, null));
+        assertEquals(Integer.valueOf(1), transformer.apply(dependencyRecord, null).getConsumerCount());
+        AutomationPackageTableRecord consumerRecord = new AutomationPackageTableRecord();
+        consumerRecord.setId(consumer);
+        assertNull(transformer.apply(consumerRecord, null).getConsumerCount());
+    }
+
+    private Set<ObjectId> findInTable(AutomationPackageTableParameters tableParameters) {
+        return automationPackageAccessor.getCollectionDriver().find(AutomationPackageTableParameters.getTableFilter(tableParameters), null, null, null, 0)
+            .map(AutomationPackage::getId).collect(Collectors.toSet());
+    }
+
+    private static List<ObjectId> ids(List<AutomationPackage> automationPackages) {
+        return automationPackages.stream().map(AutomationPackage::getId).toList();
+    }
+
+    @Test
     public void parallelDeploymentsCreateADependencyOnce() throws Exception {
         publish(SHARED_V1, dependencyPackage("shared", "v1"));
         int consumers = 6;
@@ -320,7 +371,7 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
             }
             Set<String> dependencyIds = new HashSet<>();
             for (Future<ObjectId> deployment : deployments) {
-                dependencyIds.addAll(automationPackageAccessor.get(deployment.get(60, TimeUnit.SECONDS)).getDependencyAutomationPackageIds());
+                dependencyIds.addAll(automationPackageAccessor.get(deployment.get(60, TimeUnit.SECONDS)).getAutomationPackageDependencyIds());
             }
             assertEquals(1, dependencyIds.size());
             assertEquals(consumers + 1, automationPackageAccessor.stream().count());
@@ -372,7 +423,7 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
     }
 
     private AutomationPackage dependencyOf(AutomationPackage consumer, int index) {
-        return automationPackageAccessor.get(consumer.getDependencyAutomationPackageIds().get(index));
+        return automationPackageAccessor.get(consumer.getAutomationPackageDependencyIds().get(index));
     }
 
     private static List<String> names(List<? extends AbstractOrganizableObject> entities) {

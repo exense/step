@@ -21,18 +21,22 @@
 package step.automation.packages;
 
 import step.attachments.FileResolver;
+import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.framework.server.Session;
 import step.resources.ResourceManager;
 
+import java.util.Objects;
 import java.util.function.BiFunction;
 
 public class AutomationPackageTableTransformer implements BiFunction<AutomationPackageTableRecord, Session<?>, AutomationPackageTableRecord> {
 
     private final ResourceManager resourceManager;
     private final FileResolver fileResolver;
+    private final AutomationPackageAccessor automationPackageAccessor;
 
-    public AutomationPackageTableTransformer(ResourceManager resourceManager) {
+    public AutomationPackageTableTransformer(ResourceManager resourceManager, AutomationPackageAccessor automationPackageAccessor) {
         this.resourceManager = resourceManager;
+        this.automationPackageAccessor = Objects.requireNonNull(automationPackageAccessor, "automationPackageAccessor must not be null");
         fileResolver = new FileResolver(resourceManager);
     }
 
@@ -51,6 +55,10 @@ public class AutomationPackageTableTransformer implements BiFunction<AutomationP
         if (FileResolver.isResource(automationPackage.getAutomationPackageLibraryResource())) {
             String resourceId = FileResolver.resolveResourceId(automationPackage.getAutomationPackageLibraryResource());
             automationPackage.setAutomationPackageLibraryResourceObj(resourceManager.getResource(resourceId));
+        }
+
+        if (automationPackage.isDependency()) {
+            automationPackage.setConsumerCount(automationPackageAccessor.findConsumersOfDependency(automationPackage.getId()).size());
         }
 
         return automationPackage;

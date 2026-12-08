@@ -25,7 +25,7 @@ import java.util.Objects;
 
 /**
  * Marks an automation package as deployed for the dependencies of other automation packages, and identifies it:
- * within a project, two dependencies with the same package and library share one dependency automation package.
+ * within a project, two dependencies with the same package and library share one automation package dependency.
  */
 public class AutomationPackageDependencyInfo {
 

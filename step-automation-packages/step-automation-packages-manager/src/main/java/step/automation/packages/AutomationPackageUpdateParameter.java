@@ -92,7 +92,7 @@ public class AutomationPackageUpdateParameter extends AutomationPackageAccessPar
 
     /**
      * The identity of the package when it is deployed for the dependencies of other automation packages, {@code null}
-     * for a regular package. Set by the manager only: a dependency automation package is never deployed directly.
+     * for a regular package. Set by the manager only: an automation package dependency is never deployed directly.
      */
     public final AutomationPackageDependencyInfo dependencyInfo;
 

@@ -122,7 +122,7 @@ public class AutomationPackageUpdateParameterBuilder {
     }
 
     /**
-     * Only used by the manager to deploy a dependency automation package.
+     * Only used by the manager to deploy an automation package dependency.
      *
      * @param dependencyInfo the identity of the dependency, {@code null} for a regular package
      */
@@ -168,7 +168,7 @@ public class AutomationPackageUpdateParameterBuilder {
         this.tokenSelectionCriteria = oldPackage.getTokenSelectionCriteria();
         this.executeFunctionsLocally = oldPackage.getExecuteFunctionsLocally();
         this.reloading = true;
-        // Keep the dependency info, otherwise the reloaded dependency automation package becomes a regular one
+        // Keep the dependency info, otherwise the reloaded automation package dependency becomes a regular one
         this.dependencyInfo = oldPackage.getDependencyInfo();
         return this;
     }
