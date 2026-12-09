@@ -2980,17 +2980,17 @@
           "package": {
             "type": "string",
             "minLength": 1,
-            "description": "The automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or a local path. Local paths are only supported for local executions and in Step Studio. A local path can be a file or a directory."
+            "description": "The automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or an absolute local path. Local paths are only supported for local executions and in Step Studio. A local path can be a file or a directory."
           },
           "library": {
             "type": "string",
             "minLength": 1,
-            "description": "The library of the automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or a local path. Local paths are only supported for local executions and in Step Studio. A local path must be a file."
+            "description": "Optional - The library of the automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or an absolute local path. Local paths are only supported for local executions and in Step Studio. A local path must be a file."
           },
           "project": {
             "type": "string",
             "minLength": 1,
-            "description": "The project to deploy the dependency in. It must be a global project. Default: the project of the automation package declaring the dependency."
+            "description": "Optional - The project to deploy the dependency in. Either the same project as the automation package (default) or a global project."
           }
         },
         "required": [

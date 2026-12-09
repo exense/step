@@ -112,10 +112,9 @@ class AutomationPackageDependencyManager {
         String description = "'" + declaration.packageReference() + "'";
         try {
             declaration.validateForDeployment(manager.isLocalFileDependenciesAllowed());
-            File baseDirectory = manager.getAutomationPackageBaseDirectory();
-            ResolvedSource packageSource = resolveSource(declaration.packageSource(), baseDirectory, true);
+            ResolvedSource packageSource = resolveSource(declaration.packageSource(), true);
             ResolvedSource librarySource = declaration.librarySource()
-                .map(source -> resolveSource(source, baseDirectory, false)).orElse(null);
+                .map(source -> resolveSource(source, false)).orElse(null);
             AutomationPackageDependencyInfo dependencyInfo = new AutomationPackageDependencyInfo(packageSource.reference(),
                 librarySource == null ? null : librarySource.reference());
             description = "'" + dependencyInfo + "'";
@@ -199,21 +198,19 @@ class AutomationPackageDependencyManager {
     }
 
     /**
-     * Normalizes a source: Maven coordinates in the short form, local paths absolute. Local paths must exist.
+     * Normalizes a source: Maven coordinates in the short form, local paths normalized. Local paths must be absolute
+     * and exist.
      */
-    private static ResolvedSource resolveSource(AutomationPackageDependencySource source, File baseDirectory, boolean directoryAllowed) {
+    private static ResolvedSource resolveSource(AutomationPackageDependencySource source, boolean directoryAllowed) {
         return switch (source) {
             case AutomationPackageDependencySource.Maven maven -> new ResolvedSource(source, maven.artifact().toShortString());
             case AutomationPackageDependencySource.LocalFile localFile -> {
                 Path path = Path.of(localFile.path());
                 if (!path.isAbsolute()) {
-                    if (baseDirectory == null) {
-                        throw new AutomationPackageManagerException("The relative path '" + localFile.path()
-                            + "' cannot be resolved: the directory of the automation package is unknown. Use an absolute path.");
-                    }
-                    path = baseDirectory.toPath().resolve(path);
+                    throw new AutomationPackageManagerException("The local path '" + localFile.path()
+                        + "' of an automation package dependency is relative. Local paths must be absolute.");
                 }
-                path = path.toAbsolutePath().normalize();
+                path = path.normalize();
                 if (!Files.exists(path)) {
                     throw new AutomationPackageManagerException("The local path " + path + " does not exist.");
                 }

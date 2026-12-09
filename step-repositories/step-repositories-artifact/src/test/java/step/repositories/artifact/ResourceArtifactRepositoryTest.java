@@ -47,7 +47,7 @@ public class ResourceArtifactRepositoryTest {
         automationPackageReaderRegistry.register(apReader);
         this.functionTypeRegistry = MavenArtifactRepositoryTest.prepareTestFunctionTypeRegistry();
         InMemoryFunctionAccessorImpl functionAccessor = new InMemoryFunctionAccessorImpl();
-        this.apManager = AutomationPackageManager.createLocalAutomationPackageManager(functionTypeRegistry, functionAccessor, new InMemoryPlanAccessor(), new LocalResourceManagerImpl(), automationPackageReaderRegistry, hookRegistry);
+        this.apManager = AutomationPackageManager.createLocalAutomationPackageManager(functionTypeRegistry, functionAccessor, new InMemoryPlanAccessor(), new LocalResourceManagerImpl(), automationPackageReaderRegistry, hookRegistry, null);
         this.repo = new ResourceArtifactRepository(resourceManager, apManager, functionTypeRegistry, functionAccessor, null, new ExpressionHandler());
     }
 

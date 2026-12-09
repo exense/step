@@ -63,7 +63,7 @@ public sealed interface AutomationPackageDependencySource
     }
 
     /**
-     * A local file or directory. Relative paths are relative to the root directory of the declaring automation package.
+     * A local file or directory, given by its absolute path.
      */
     record LocalFile(String path) implements AutomationPackageDependencySource {
         public LocalFile {

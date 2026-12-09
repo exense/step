@@ -64,7 +64,9 @@ public class AutomationPackageLocalOSPlugin extends AbstractExecutionEnginePlugi
                     context.getPlanAccessor(),
                     resourceManager,
                     automationPackageReaderRegistry,
-                    hookRegistry
+                    hookRegistry,
+                    // Maven dependencies are resolved with the Maven setup of the user, as the Maven command line does
+                    AutomationPackageMavenConfig.userMavenSetupProvider()
                 )
             );
 

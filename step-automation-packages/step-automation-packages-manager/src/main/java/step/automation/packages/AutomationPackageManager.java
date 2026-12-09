@@ -60,7 +60,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -105,11 +104,6 @@ public class AutomationPackageManager {
      * Local paths of dependencies are only allowed for local use: local executions and Step Studio
      */
     private boolean localFileDependenciesAllowed;
-    /**
-     * Gives the base directory of the automation package deployed locally. {@code null}, or a supplier returning
-     * {@code null}, if unknown
-     */
-    private Supplier<File> automationPackageBaseDirectory;
 
     /**
      * Materialisation cache root for {@code apResource:} files. It is passed to the manager to handle cleanup only,
@@ -199,7 +193,8 @@ public class AutomationPackageManager {
                                                                                PlanAccessor planAccessor,
                                                                                ResourceManager resourceManager,
                                                                                AutomationPackageReaderRegistry automationPackageReaderRegistry,
-                                                                               AutomationPackageHookRegistry hookRegistry) {
+                                                                               AutomationPackageHookRegistry hookRegistry,
+                                                                               AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider) {
         Map<String, Object> extensions = new HashMap<>();
         hookRegistry.onLocalAutomationPackageManagerCreate(extensions);
 
@@ -213,7 +208,7 @@ public class AutomationPackageManager {
             extensions,
             hookRegistry, automationPackageReaderRegistry,
             new AutomationPackageLocks(DEFAULT_READLOCK_TIMEOUT_SECONDS),
-            null, -1, null
+            mavenConfigProvider, -1, null
         );
         automationPackageManager.isIsolated = true;
         return automationPackageManager;
@@ -316,7 +311,6 @@ public class AutomationPackageManager {
             automationPackageHookRegistry, mavenConfigProvider, isolatedResourcesRoot, stagingResourcesRoot);
         // The isolated executions of a manager accepting local dependencies (Step Studio) accept them too
         isolatedManager.setLocalFileDependenciesAllowed(localFileDependenciesAllowed);
-        isolatedManager.setAutomationPackageBaseDirectory(automationPackageBaseDirectory);
         return isolatedManager;
     }
 
@@ -480,26 +474,6 @@ public class AutomationPackageManager {
      */
     public void setLocalFileDependenciesAllowed(boolean localFileDependenciesAllowed) {
         this.localFileDependenciesAllowed = localFileDependenciesAllowed;
-    }
-
-    /**
-     * @return the base directory of the automation package deployed locally, {@code null} if unknown
-     */
-    public File getAutomationPackageBaseDirectory() {
-        return automationPackageBaseDirectory == null ? null : automationPackageBaseDirectory.get();
-    }
-
-    /**
-     * Sets the base directory of the automation package deployed locally (local execution, Step Studio): the directory
-     * of its descriptor when it exists on disk, otherwise the directory containing its archive. Relative paths, such as
-     * the ones of local dependencies, are resolved against it. Only the local callers know it: the manager only
-     * receives the content of the automation package.
-     *
-     * @param automationPackageBaseDirectory gives the directory, called at each deployment. {@code null} if unknown:
-     *                                       relative paths are then rejected
-     */
-    public void setAutomationPackageBaseDirectory(Supplier<File> automationPackageBaseDirectory) {
-        this.automationPackageBaseDirectory = automationPackageBaseDirectory;
     }
 
     public File getApResourceCacheRoot() {

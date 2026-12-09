@@ -202,24 +202,23 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
         Files.writeString(new File(sharedDirectory, "automation-package.yaml").toPath(), dependencyYaml("shared", "v1", false));
         File otherArchive = new File(workspace, "libs/other.stz");
         FileUtils.copyFile(dependencyPackage("other", "v1"), otherArchive);
-        File consumerDirectory = new File(workspace, "consumer");
-        Files.createDirectories(consumerDirectory.toPath());
-        File consumer = consumerPackage("consumer1", "  - package: ../shared\n  - package: " + otherArchive.getAbsolutePath() + "\n");
+        File consumer = consumerPackage("consumer1", "  - package: " + sharedDirectory.getAbsolutePath() + "\n  - package: "
+            + otherArchive.getAbsolutePath() + "\n");
 
-        // A relative path needs the directory of the package
-        AutomationPackageManagerException relative = assertThrows(AutomationPackageManagerException.class, () -> deploy(consumer));
-        assertTrue(relative.getMessage(), relative.getMessage().contains("Use an absolute path"));
-
-        manager.setAutomationPackageBaseDirectory(() -> consumerDirectory);
         AutomationPackage deployed = automationPackageAccessor.get(deploy(consumer));
         AutomationPackage directoryDependency = dependencyOf(deployed, 0);
         AutomationPackage fileDependency = dependencyOf(deployed, 1);
-        assertEquals(sharedDirectory.toPath().toAbsolutePath().normalize().toString(), directoryDependency.getDependencyInfo().getPackageReference());
+        assertEquals(sharedDirectory.toPath().normalize().toString(), directoryDependency.getDependencyInfo().getPackageReference());
         assertEquals(List.of("SharedPlan"), names(manager.getPackagePlans(directoryDependency.getId())));
-        assertEquals(otherArchive.getAbsoluteFile().toPath().normalize().toString(), fileDependency.getDependencyInfo().getPackageReference());
+        assertEquals(otherArchive.toPath().normalize().toString(), fileDependency.getDependencyInfo().getPackageReference());
         assertEquals("other", fileDependency.getAttribute(AbstractOrganizableObject.NAME));
 
-        File missing = consumerPackage("consumer2", "  - package: ../missing\n");
+        // Local paths must be absolute
+        File relative = consumerPackage("consumer2", "  - package: ../shared\n");
+        AutomationPackageManagerException relativePath = assertThrows(AutomationPackageManagerException.class, () -> deploy(relative));
+        assertTrue(relativePath.getMessage(), relativePath.getMessage().contains("Local paths must be absolute"));
+
+        File missing = consumerPackage("consumer3", "  - package: " + new File(workspace, "missing").getAbsolutePath() + "\n");
         AutomationPackageManagerException missingPath = assertThrows(AutomationPackageManagerException.class, () -> deploy(missing));
         assertTrue(missingPath.getMessage(), missingPath.getMessage().contains("does not exist"));
     }
