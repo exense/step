@@ -370,6 +370,20 @@ public class AutomationPackageManager {
     }
 
     /**
+     * Deploys automation package dependencies without the automation package declaring them, each on its own: a
+     * failing dependency does not stop the others. Step Studio uses it, with a manager of its own, to show the
+     * dependencies of the automation package being edited. No automation package stores their ids.
+     *
+     * @param declarations the dependencies to deploy
+     * @param parameters   the deployment parameters of the automation package declaring them
+     * @return one result per declaration, in declaration order
+     */
+    public List<AutomationPackageDependencyDeployment> deployDependencies(List<AutomationPackageDependencyDeclaration> declarations,
+                                                                        AutomationPackageUpdateParameter parameters) {
+        return dependencyManager.deployDependencies(declarations, parameters);
+    }
+
+    /**
      * @return the regular automation package with the given name. Automation package dependencies are not found by
      * name. They are identified by their package and library, and several of them may have the same name
      */
@@ -1039,14 +1053,31 @@ public class AutomationPackageManager {
         result.put(AutomationPackageKeyword.KEYWORDS_ENTITY_NAME, packageFunctions);
         List<String> allHooksNames = automationPackageHookRegistry.getOrderedHookFieldNames();
         for (String hookName : allHooksNames) {
-            AutomationPackageHook<?> hook = automationPackageHookRegistry.getHook(hookName);
-            result.putAll(hook.getEntitiesForAutomationPackage(
-                    automationPackageId,
-                    new AutomationPackageContext(automationPackage, operationMode, resourceManager, null, null, null, extensions)
-                )
-            );
+            result.putAll(getHookEntities(automationPackageId, automationPackage, hookName));
         }
         return result;
+    }
+
+    /**
+     * @param automationPackageId the id of an automation package
+     * @param hookFieldName       the field name of a hook, e.g. {@code parameters}
+     * @return the entities of this hook in the automation package. Empty if there is no such hook
+     */
+    public List<? extends AbstractOrganizableObject> getPackageHookEntities(ObjectId automationPackageId, String hookFieldName) {
+        Objects.requireNonNull(automationPackageId, "automationPackageId must not be null");
+        Objects.requireNonNull(hookFieldName, "hookFieldName must not be null");
+        AutomationPackage automationPackage = automationPackageAccessor.get(automationPackageId);
+        return getHookEntities(automationPackageId, automationPackage, hookFieldName).getOrDefault(hookFieldName, List.of());
+    }
+
+    private Map<String, List<? extends AbstractOrganizableObject>> getHookEntities(ObjectId automationPackageId, AutomationPackage automationPackage,
+                                                                                  String hookFieldName) {
+        AutomationPackageHook<?> hook = automationPackageHookRegistry.getHook(hookFieldName);
+        if (hook == null) {
+            return Map.of();
+        }
+        return hook.getEntitiesForAutomationPackage(automationPackageId,
+            new AutomationPackageContext(automationPackage, operationMode, resourceManager, null, null, null, extensions));
     }
 
     private ObjectId updateAutomationPackage(AutomationPackage oldPackage, AutomationPackage newPackage,

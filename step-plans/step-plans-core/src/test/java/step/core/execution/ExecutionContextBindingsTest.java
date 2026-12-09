@@ -22,6 +22,7 @@ import org.bson.types.ObjectId;
 import org.junit.Test;
 import step.automation.packages.AutomationPackage;
 import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.AbstractContext;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
@@ -58,5 +59,26 @@ public class ExecutionContextBindingsTest {
         assertSame(bindings, ExecutionContextBindings.withAutomationPackage(bindings, new ObjectId().toHexString(), accessor));
         assertSame(bindings, ExecutionContextBindings.withAutomationPackage(bindings, "not an id", accessor));
         assertNull(ExecutionContextBindings.withAutomationPackage(null, null, accessor));
+
+        // Default dependencies apply to bindings that name no automation package
+        String defaultDependency = new ObjectId().toHexString();
+        DefaultAutomationPackageDependenciesProvider defaults = () -> List.of(defaultDependency);
+        assertEquals(List.of(defaultDependency), ExecutionContextBindings.withDefaultDependencies(bindings, defaults)
+            .get(ExecutionContextBindings.BINDING_AP_DEPENDENCIES));
+        assertEquals("tester", ExecutionContextBindings.withDefaultDependencies(bindings, defaults).get("user"));
+        assertSame(result, ExecutionContextBindings.withDefaultDependencies(result, defaults));
+        assertSame(bindings, ExecutionContextBindings.withDefaultDependencies(bindings, null));
+
+        // The context gives the accessor and the default dependencies
+        AbstractContext context = new AbstractContext() {
+        };
+        context.put(AutomationPackageAccessor.class, accessor);
+        context.put(DefaultAutomationPackageDependenciesProvider.class, defaults);
+        assertEquals(List.of(dependency), ExecutionContextBindings.forLookup(bindings, ap1, context)
+            .get(ExecutionContextBindings.BINDING_AP_DEPENDENCIES));
+        assertEquals(List.of(defaultDependency), ExecutionContextBindings.forLookup(bindings, null, context)
+            .get(ExecutionContextBindings.BINDING_AP_DEPENDENCIES));
+        assertEquals(List.of(defaultDependency), ExecutionContextBindings.forCallsOf(new AutomationPackage(), context)
+            .get(ExecutionContextBindings.BINDING_AP_DEPENDENCIES));
     }
 }

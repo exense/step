@@ -162,12 +162,18 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
         if (context.get(AutomationPackageManager.class) == null) {
             log.info("Creating the automation package manager");
 
-            AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider = new MavenConfigProviderImpl(
-                context.require(ControllerSettingAccessor.class),
-                context.getConfiguration().getPropertyAsFile(CONFIGURATION_MAVEN_FOLDER, new File(DEFAULT_MAVEN_FOLDER)),
-                Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_MAX_AGE, DEFAULT_MAVEN_MAX_AGE)),
-                Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_CLEANUP_FREQUENCY, DEFAULT_MAVEN_CLEANUP_FREQUENCY))
-            );
+            boolean localFeaturesEnabled = AutomationPackageConfiguration.isLocalFeaturesEnabled(context.getConfiguration());
+            AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider;
+            if (localFeaturesEnabled) {
+                mavenConfigProvider = AutomationPackageMavenConfig.userMavenSetupProvider();
+            } else {
+                mavenConfigProvider = new MavenConfigProviderImpl(
+                    context.require(ControllerSettingAccessor.class),
+                    context.getConfiguration().getPropertyAsFile(CONFIGURATION_MAVEN_FOLDER, new File(DEFAULT_MAVEN_FOLDER)),
+                    Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_MAX_AGE, DEFAULT_MAVEN_MAX_AGE)),
+                    Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_CLEANUP_FREQUENCY, DEFAULT_MAVEN_CLEANUP_FREQUENCY))
+                );
+            }
 
             //Get parallel max version
             Integer maxVersionPerPackage = context.getConfiguration().getPropertyAsInteger(CONFIGURATION_MAX_VERSIONS_PER_AP, DEFAULT_MAX_VERSIONS_PER_AP);
@@ -199,6 +205,7 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
             deleteLeftovers(stagingResourcesRoot);
             packageManager.setIsolatedResourcesRoot(isolatedResourcesRoot);
             packageManager.setStagingResourcesRoot(stagingResourcesRoot);
+            packageManager.setLocalFileDependenciesAllowed(localFeaturesEnabled);
 
             // Only the MAIN manager owns the apResource cache lifecycle (wipe on redeploy/delete).
             packageManager.setApResourceCacheRoot(apResourceCacheRoot);

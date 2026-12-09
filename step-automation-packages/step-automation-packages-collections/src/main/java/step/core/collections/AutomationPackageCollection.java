@@ -23,6 +23,7 @@ import step.core.accessors.AbstractOrganizableObject;
 import step.core.collections.inmemory.InMemoryCollection;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 public class AutomationPackageCollection<BO extends AbstractOrganizableObject, T> extends InMemoryCollection<BO> implements Collection<BO> {
@@ -40,6 +41,23 @@ public class AutomationPackageCollection<BO extends AbstractOrganizableObject, T
         // initialization into the collection memory. Calls super save to avoid calling fragmentManager.savePlan
         Iterable<BO> list = fragmentManager.getBusinessObjects(boClass);
         list.forEach(super::save);
+    }
+
+    /**
+     * Adds entities that are not defined in the automation package, such as the ones of its dependencies. They are
+     * read-only: saving or removing them fails.
+     *
+     * @param reason why they are read-only, shown to the user
+     */
+    public void addReadOnlyEntities(Iterable<? extends BO> entities, String reason) {
+        Objects.requireNonNull(entities, "entities must not be null");
+        Objects.requireNonNull(reason, "reason must not be null");
+        for (BO entity : entities) {
+            entity.addCustomField(AutomationPackageYamlFragmentManager.CUSTOM_FIELD_READ_ONLY, true);
+            entity.addCustomField(AutomationPackageYamlFragmentManager.CUSTOM_FIELD_READ_ONLY_REASON, reason);
+            // Not saved in the fragment manager: the entities are not part of the automation package
+            super.save(entity);
+        }
     }
 
     @Override

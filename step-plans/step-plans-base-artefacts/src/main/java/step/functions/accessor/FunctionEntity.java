@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import step.artefacts.CallFunction;
 import step.artefacts.handlers.FunctionLocator;
-import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.AbstractContext;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.accessors.Accessor;
 import step.core.entities.Entity;
@@ -15,26 +15,23 @@ import step.functions.Function;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.function.Supplier;
 
 public class FunctionEntity extends Entity<Function, Accessor<Function>> {
 
     private static final Logger logger = LoggerFactory.getLogger(FunctionEntity.class);
 
     /**
-     * @param automationPackageAccessorSupplier gives the automation package accessor, {@code null} if there is none.
-     *                                          References are resolved as during an execution: in the automation
-     *                                          package of the visited entity and the dependencies of it
+     * @param lookupContext gives the objects used to resolve the references of the visited entity as in an execution,
+     *                      see {@link ExecutionContextBindings#forCallsOf}
      */
     public FunctionEntity(Accessor<Function> accessor, FunctionLocator functionLocator, EntityManager entityManager,
-                          Supplier<AutomationPackageAccessor> automationPackageAccessorSupplier) {
+                          AbstractContext lookupContext) {
         super(EntityConstants.functions, accessor, Function.class);
         entityManager.addDependencyTreeVisitorHook((t, context) -> {
             //Only apply logic is the entity is a CallFunction
             if (t instanceof CallFunction) {
                 CallFunction callFunction = (CallFunction) t;
-                Map<String, Object> bindings = ExecutionContextBindings.ofAutomationPackageEntity(context.getVisitedEntity(),
-                    automationPackageAccessorSupplier.get());
+                Map<String, Object> bindings = ExecutionContextBindings.forCallsOf(context.getVisitedEntity(), lookupContext);
                 switch (context.getVisitMode()) {
                     case RECURSIVE:
                         //In recursive mode we visit the resolved entity recursively (the highest priority is chosen if multiple entity matches)

@@ -3,6 +3,7 @@ package step.studio;
 import ch.exense.commons.app.Configuration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import step.automation.packages.AutomationPackageConfiguration;
 import step.core.scheduler.ExecutionScheduler;
 import step.framework.server.ControllerServer;
 
@@ -51,6 +52,7 @@ public class LocalStudio {
         configuration.putProperty("ui.resource.root", model.getStudioResourcePath());
         // The schedules of the opened automation package are edited in the IDE, never triggered by it
         configuration.putProperty(ExecutionScheduler.CONFIGURATION_SCHEDULING_ALLOWED, Boolean.FALSE.toString());
+        configuration.putProperty(AutomationPackageConfiguration.CONFIGURATION_KEY_ENABLE_LOCAL_FEATURES, Boolean.TRUE.toString());
         server = new StudioControllerServer(configuration);
         model.setPort(server.getPort());
     }

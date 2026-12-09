@@ -38,9 +38,9 @@ import step.automation.packages.AutomationPackageEntity;
 import step.automation.packages.AutomationPackagePlugin;
 import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.automation.packages.accessor.InMemoryAutomationPackageAccessorImpl;
+import step.core.AbstractContext;
 import step.core.Controller;
 import step.core.accessors.AbstractAccessor;
-import step.core.accessors.AbstractIdentifiableObject;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.accessors.Accessor;
 import step.core.artefacts.AbstractArtefact;
@@ -171,14 +171,18 @@ public class ExportManagerTest {
                                                     ResourceAccessor resourceAccessor, ResourceRevisionAccessor resourceRevisionAccessor,
                                                     AutomationPackageAccessor automationPackageAccessor) {
         EntityManager entityManager = new EntityManager();
+        // References are resolved with the automation packages, as in an execution
+        AbstractContext lookupContext = new AbstractContext() {
+        };
+        lookupContext.put(AutomationPackageAccessor.class, automationPackageAccessor);
 
         FileResolver fileResolver = new FileResolver(resourceManager);
         SelectorHelper selectorHelper = new SelectorHelper(new DynamicJsonObjectResolver(new DynamicJsonValueResolver(new ExpressionHandler())));
         FunctionLocator functionLocator = new FunctionLocator(functionAccessor, selectorHelper);
         entityManager
             .register(new Entity<>(Parameter.ENTITY_NAME, parameterAccessor, Parameter.class))
-            .register(new PlanEntity(planAccessor, new PlanLocator(planAccessor, selectorHelper), entityManager, () -> automationPackageAccessor))
-            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager, () -> automationPackageAccessor))
+            .register(new PlanEntity(planAccessor, new PlanLocator(planAccessor, selectorHelper), entityManager, lookupContext))
+            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager, lookupContext))
             .register(new ResourceEntity(resourceAccessor, entityManager))
             .register(new Entity<>(EntityConstants.resourceRevisions, resourceRevisionAccessor, ResourceRevision.class));
 

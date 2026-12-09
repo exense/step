@@ -42,7 +42,6 @@ import step.parameter.Parameter;
 import step.parameter.ParameterManager;
 import step.plugins.encryption.EncryptionManagerDependencyPlugin;
 import step.plugins.screentemplating.*;
-import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.core.table.AutomationPackageDependencyTableFilter;
 import step.automation.packages.AutomationPackageEntity;
 
@@ -73,7 +72,7 @@ public class ParameterManagerControllerPlugin extends AbstractControllerPlugin {
         context.put("ParameterAccessor", parameterAccessor);
 
         context.get(TableRegistry.class).register(ENTITY_PARAMETERS, new Table<>(collection, "param-read", true)
-            .withTableFiltersFactory(new AutomationPackageDependencyTableFilter(() -> context.get(AutomationPackageAccessor.class)))
+            .withTableFiltersFactory(AutomationPackageDependencyTableFilter.create(context))
             .withResultItemTransformer((p, s) -> ParameterManager.maskProtectedValue(p))
             .withDerivedTableFiltersFactory(lf -> {
                 Set<String> allFilterAttributes = lf.stream().map(Filters::collectFilterAttributes).flatMap(Set::stream).collect(Collectors.toSet());

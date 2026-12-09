@@ -107,6 +107,36 @@ class AutomationPackageDependencyManager {
         return resolvedDependencies;
     }
 
+    /**
+     * Deploys dependencies without the automation package declaring them, each on its own: a failing dependency
+     * does not stop the others. Used to show the dependencies of an automation package that is being edited.
+     * <p>
+     * No automation package stores their ids, so nothing protects them from {@link #deleteUnusedDependencies}. The
+     * caller is expected to use a manager of its own, discarded with them.
+     *
+     * @param declarations the dependencies to deploy
+     * @param parameters   the deployment parameters of the automation package declaring them
+     * @return one result per declaration, in declaration order
+     */
+    List<AutomationPackageDependencyDeployment> deployDependencies(List<AutomationPackageDependencyDeclaration> declarations,
+                                                                 AutomationPackageUpdateParameter parameters) {
+        Objects.requireNonNull(declarations, "declarations must not be null");
+        Objects.requireNonNull(parameters, "parameters must not be null");
+        List<AutomationPackageDependencyDeployment> deployments = new ArrayList<>();
+        for (AutomationPackageDependencyDeclaration declaration : declarations) {
+            ResolvedDependencies resolvedDependencies = new ResolvedDependencies();
+            try {
+                ObjectId dependencyId = resolveDependency(declaration, parameters, resolvedDependencies);
+                resolvedDependencies.release();
+                deployments.add(new AutomationPackageDependencyDeployment(declaration, dependencyId, null));
+            } catch (RuntimeException e) {
+                resolvedDependencies.rollback();
+                deployments.add(new AutomationPackageDependencyDeployment(declaration, null, e.getMessage()));
+            }
+        }
+        return deployments;
+    }
+
     private ObjectId resolveDependency(AutomationPackageDependencyDeclaration declaration, AutomationPackageUpdateParameter consumerParameters,
                                        ResolvedDependencies resolvedDependencies) {
         String description = "'" + declaration.packageReference() + "'";
@@ -198,22 +228,14 @@ class AutomationPackageDependencyManager {
     }
 
     /**
-     * Normalizes a source: Maven coordinates in the short form, local paths normalized. Local paths must be absolute
-     * and exist.
+     * Normalizes a source: Maven coordinates in the short form, local paths normalized (see
+     * {@link AutomationPackageDependencySource.LocalFile#validateAndNormalize()}).
      */
     private static ResolvedSource resolveSource(AutomationPackageDependencySource source, boolean directoryAllowed) {
         return switch (source) {
             case AutomationPackageDependencySource.Maven maven -> new ResolvedSource(source, maven.artifact().toShortString());
             case AutomationPackageDependencySource.LocalFile localFile -> {
-                Path path = Path.of(localFile.path());
-                if (!path.isAbsolute()) {
-                    throw new AutomationPackageManagerException("The local path '" + localFile.path()
-                        + "' of an automation package dependency is relative. Local paths must be absolute.");
-                }
-                path = path.normalize();
-                if (!Files.exists(path)) {
-                    throw new AutomationPackageManagerException("The local path " + path + " does not exist.");
-                }
+                Path path = localFile.validateAndNormalize();
                 if (!directoryAllowed && Files.isDirectory(path)) {
                     throw new AutomationPackageManagerException("The library " + path + " is a directory. A library must be a file.");
                 }

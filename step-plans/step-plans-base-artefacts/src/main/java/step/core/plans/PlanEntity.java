@@ -2,7 +2,7 @@ package step.core.plans;
 
 import step.artefacts.CallPlan;
 import step.artefacts.handlers.PlanLocator;
-import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.AbstractContext;
 import step.core.accessors.Accessor;
 import step.core.entities.Entity;
 import step.core.entities.EntityConstants;
@@ -10,24 +10,21 @@ import step.core.entities.EntityManager;
 import step.core.execution.ExecutionContextBindings;
 
 import java.util.Map;
-import java.util.function.Supplier;
 
 public class PlanEntity extends Entity<Plan, Accessor<Plan>> {
 
     /**
-     * @param automationPackageAccessorSupplier gives the automation package accessor, {@code null} if there is none.
-     *                                          References are resolved as during an execution: in the automation
-     *                                          package of the visited entity and the dependencies of it
+     * @param lookupContext gives the objects used to resolve the references of the visited entity as in an execution,
+     *                      see {@link ExecutionContextBindings#forCallsOf}
      */
     public PlanEntity(Accessor<Plan> accessor, PlanLocator planLocator, EntityManager entityManager,
-                      Supplier<AutomationPackageAccessor> automationPackageAccessorSupplier) {
+                      AbstractContext lookupContext) {
         super(EntityConstants.plans, accessor, Plan.class);
         entityManager.addDependencyTreeVisitorHook((entity, context) -> {
             // Only apply the logic for CallPlan artifacts
             if (entity instanceof CallPlan) {
                 CallPlan callPlan = (CallPlan) entity;
-                Map<String, Object> bindings = ExecutionContextBindings.ofAutomationPackageEntity(context.getVisitedEntity(),
-                    automationPackageAccessorSupplier.get());
+                Map<String, Object> bindings = ExecutionContextBindings.forCallsOf(context.getVisitedEntity(), lookupContext);
                 switch (context.getVisitMode()) {
                     case RECURSIVE:
                         // In recursive mode, we recursively visit the resolved plan. If multiple plans match, the one with the highest priority is chosen

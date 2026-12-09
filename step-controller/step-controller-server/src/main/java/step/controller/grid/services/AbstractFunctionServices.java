@@ -58,7 +58,6 @@ import step.functions.services.GetTokenHandleParameter;
 import step.functions.type.FunctionTypeException;
 import step.functions.type.SetupFunctionException;
 import step.grid.TokenWrapper;
-import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.core.execution.ExecutionContextBindings;
 
 import java.util.HashMap;
@@ -146,9 +145,8 @@ public abstract class AbstractFunctionServices extends AbstractEntityServices<Fu
         try {
             ObjectPredicate objectPredicate = objectPredicateFactory.getObjectPredicate(getSession());
             Session<User> session = getSession();
-            Map<String, Object> contextBindings = ExecutionContextBindings.withAutomationPackage(
-                enrichBindingsWithSession(session, lookupCallFunctionRequest.bindings), lookupCallFunctionRequest.automationPackageId,
-                getContext().get(AutomationPackageAccessor.class));
+            Map<String, Object> contextBindings = ExecutionContextBindings.forLookup(
+                enrichBindingsWithSession(session, lookupCallFunctionRequest.bindings), lookupCallFunctionRequest.automationPackageId, getContext());
             function = functionLocator.getFunction(lookupCallFunctionRequest.callFunction, objectPredicate, contextBindings);
         } catch (RuntimeException e) {
             logLookupError(lookupCallFunctionRequest.callFunction, e);

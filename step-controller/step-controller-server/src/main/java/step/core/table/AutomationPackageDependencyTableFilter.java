@@ -20,9 +20,11 @@ package step.core.table;
 
 import org.bson.types.ObjectId;
 import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageConfiguration;
 import step.automation.packages.AutomationPackageEntity;
 import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.core.collections.Filter;
+import step.core.GlobalContext;
 import step.core.collections.Filters;
 import step.framework.server.tables.service.TableParameters;
 
@@ -49,6 +51,20 @@ public class AutomationPackageDependencyTableFilter implements Function<TablePar
      */
     public AutomationPackageDependencyTableFilter(Supplier<AutomationPackageAccessor> accessorSupplier) {
         this.accessorSupplier = Objects.requireNonNull(accessorSupplier, "accessorSupplier must not be null");
+    }
+
+    /**
+     * @return the table filter of the controller. When the local features are enabled (Step Studio), no filter: the
+     * lists show the dependency entities
+     * @see AutomationPackageConfiguration#CONFIGURATION_KEY_ENABLE_LOCAL_FEATURES
+     */
+    public static Function<TableParameters, Filter> create(GlobalContext context) {
+        Objects.requireNonNull(context, "context must not be null");
+        if (AutomationPackageConfiguration.isLocalFeaturesEnabled(context.getConfiguration())) {
+            return tableParameters -> Filters.empty();
+        } else {
+            return new AutomationPackageDependencyTableFilter(() -> context.get(AutomationPackageAccessor.class));
+        }
     }
 
     @Override

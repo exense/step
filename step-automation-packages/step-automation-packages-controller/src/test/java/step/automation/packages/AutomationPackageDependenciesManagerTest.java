@@ -354,6 +354,27 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
     }
 
     @Test
+    public void dependenciesAreDeployedWithoutTheirConsumer() throws IOException {
+        publish(SHARED_V1, dependencyPackage("shared", "v1"));
+        AutomationPackageDependencyDeclaration shared = new AutomationPackageDependencyDeclaration(SHARED_V1, null, null);
+        AutomationPackageDependencyDeclaration missing = new AutomationPackageDependencyDeclaration(MISSING, null, null);
+
+        List<AutomationPackageDependencyDeployment> deployments = manager.deployDependencies(List.of(missing, shared),
+            new AutomationPackageUpdateParameterBuilder().forJunit().build());
+
+        // Each dependency is deployed on its own: the missing one does not stop the other one
+        assertEquals(2, deployments.size());
+        assertFalse(deployments.get(0).isDeployed());
+        assertTrue(deployments.get(0).error(), deployments.get(0).error().startsWith("Unable to deploy the dependency '" + MISSING + "'"));
+        assertTrue(deployments.get(1).isDeployed());
+        AutomationPackage dependency = automationPackageAccessor.get(deployments.get(1).automationPackageId());
+        assertTrue(dependency.isDependency());
+        assertEquals(List.of("SharedPlan"), names(manager.getPackagePlans(dependency.getId())));
+        // Only the dependency is deployed
+        assertEquals(1, automationPackageAccessor.stream().count());
+    }
+
+    @Test
     public void parallelDeploymentsCreateADependencyOnce() throws Exception {
         publish(SHARED_V1, dependencyPackage("shared", "v1"));
         int consumers = 6;

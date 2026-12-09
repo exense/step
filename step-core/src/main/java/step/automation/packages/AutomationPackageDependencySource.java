@@ -20,6 +20,8 @@ package step.automation.packages;
 
 import step.core.maven.MavenArtifactIdentifier;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 
 /**
@@ -71,6 +73,26 @@ public sealed interface AutomationPackageDependencySource
             if (path.isBlank()) {
                 throw new IllegalArgumentException("path must not be blank");
             }
+        }
+
+        /**
+         * Checks that the path is absolute and exists, and returns it normalized. Relative paths are not supported,
+         * because the directory of the automation package that declares the dependency is not (always) known.
+         *
+         * @return the normalized path
+         * @throws IllegalArgumentException if the path is relative or does not exist
+         */
+        public Path validateAndNormalize() {
+            Path localPath = Path.of(path);
+            if (!localPath.isAbsolute()) {
+                throw new IllegalArgumentException("The local path '" + path
+                    + "' of an automation package dependency is relative. Local paths must be absolute.");
+            }
+            localPath = localPath.normalize();
+            if (!Files.exists(localPath)) {
+                throw new IllegalArgumentException("The local path " + localPath + " does not exist.");
+            }
+            return localPath;
         }
     }
 }

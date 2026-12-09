@@ -22,7 +22,6 @@ import ch.exense.commons.app.Configuration;
 import ch.exense.commons.io.FileHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.artefacts.handlers.FunctionLocator;
 import step.artefacts.handlers.PlanLocator;
 import step.artefacts.handlers.SelectorHelper;
@@ -129,12 +128,12 @@ public class GlobalContextBuilder {
         context.getEntityManager()
             .register(new Entity<Execution, ExecutionAccessor>(EntityConstants.executions,
                 context.getExecutionAccessor(), Execution.class))
-            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager, () -> context.get(AutomationPackageAccessor.class)))
+            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager, context))
             .register(new Entity<ReportNode, ReportNodeAccessor>(EntityConstants.reports, context.getReportAccessor(),
                 ReportNode.class))
             .register(new ScheduleEntity(context.getScheduleAccessor(), ExecutiontTaskParameters.class, entityManager))
             .register(new Entity<User, UserAccessor>(EntityConstants.users, context.getUserAccessor(), User.class))
-            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager, () -> context.get(AutomationPackageAccessor.class)))
+            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager, context))
             .register(new ResourceEntity(resourceAccessor, entityManager))
             .register(new Entity<ResourceRevision, ResourceRevisionAccessor>(EntityConstants.resourceRevisions,
                 resourceRevisionAccessor, ResourceRevision.class));

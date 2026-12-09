@@ -23,16 +23,21 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mockito;
 import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageConfiguration;
 import step.automation.packages.AutomationPackageDependencyInfo;
 import step.automation.packages.AutomationPackageEntity;
 import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.GlobalContext;
+import step.core.GlobalContextBuilder;
 import step.core.accessors.AbstractOrganizableObject;
+import step.core.collections.Filter;
 import step.core.collections.inmemory.InMemoryCollection;
 import step.core.plans.Plan;
 import step.framework.server.tables.service.TableParameters;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
@@ -87,6 +92,20 @@ public class AutomationPackageDependencyTableFilterTest {
         AutomationPackageDependencyTableFilter withoutAccessor = new AutomationPackageDependencyTableFilter(() -> null);
         assertEquals(Set.of("manual", "ofAp1"), plans.find(withoutAccessor.apply(scoped(AP1)), null, null, null, 0)
             .map(p -> p.getAttribute(AbstractOrganizableObject.NAME)).collect(Collectors.toSet()));
+    }
+
+    @Test
+    public void localFeaturesShowTheDependencyEntities() throws Exception {
+        GlobalContext context = GlobalContextBuilder.createGlobalContext();
+        assertEquals(Set.of("manual", "ofAp1"), find(AutomationPackageDependencyTableFilter.create(context), null));
+
+        context.getConfiguration().putProperty(AutomationPackageConfiguration.CONFIGURATION_KEY_ENABLE_LOCAL_FEATURES, "true");
+        assertEquals(Set.of("manual", "ofAp1", "ofDependencyA", "ofDependencyB"), find(AutomationPackageDependencyTableFilter.create(context), null));
+    }
+
+    private Set<String> find(Function<TableParameters, Filter> tableFilter, TableParameters tableParameters) {
+        return plans.find(tableFilter.apply(tableParameters), null, null, null, 0)
+            .map(p -> p.getAttribute(AbstractOrganizableObject.NAME)).collect(Collectors.toSet());
     }
 
     private Set<String> find(TableParameters tableParameters) {

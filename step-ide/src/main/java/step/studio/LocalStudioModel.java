@@ -62,6 +62,7 @@ public class LocalStudioModel implements ExecutionDiversion {
     private StudioDelegator delegator;
     private Path currentAutomationPackageDirectory;
     private volatile List<String> currentAutomationPackageWarnings = List.of();
+    private volatile StudioAutomationPackageDependencyManager dependencyManager;
     private FileResolver fileResolver;
     private CompletableFuture<Void> startupAwaitFuture;
     private CompletableFuture<Void> shutdownAwaitFuture;
@@ -146,10 +147,14 @@ public class LocalStudioModel implements ExecutionDiversion {
         }
         fragmentManager.setProperties(properties);
         var automationPackageCollectionFactory = new AutomationPackageCollectionFactory(new Properties(), fragmentManager);
+        List<String> dependencyWarnings = (dependencyManager == null) ? List.of()
+            : dependencyManager.deployDependencies(fragmentManager, automationPackageCollectionFactory);
         CurrentlyOpenedAutomationPackageCollectionFactory.getInstance().setCurrentFactory(automationPackageCollectionFactory);
         this.currentAutomationPackageDirectory = apDir.toAbsolutePath().normalize();
         this.fileResolver.setUnprefixedRoot(apDir);
-        this.currentAutomationPackageWarnings = List.copyOf(AutomationPackageProjectInspector.inspect(apDir));
+        List<String> warnings = new ArrayList<>(AutomationPackageProjectInspector.inspect(apDir));
+        warnings.addAll(dependencyWarnings);
+        this.currentAutomationPackageWarnings = List.copyOf(warnings);
         currentAutomationPackageWarnings.forEach(logger::warn);
     }
 
@@ -268,6 +273,17 @@ public class LocalStudioModel implements ExecutionDiversion {
         CurrentlyOpenedAutomationPackageCollectionFactory.getInstance().setCurrentFactory(null);
         this.currentAutomationPackageDirectory = null;
         this.currentAutomationPackageWarnings = List.of();
+        if (dependencyManager != null) {
+            dependencyManager.undeployDependencies();
+        }
+    }
+
+    /**
+     * Sets the manager deploying the automation package dependencies of the open packages. Without it, the
+     * dependencies are not shown
+     */
+    public void setDependencyManager(StudioAutomationPackageDependencyManager dependencyManager) {
+        this.dependencyManager = dependencyManager;
     }
 
     /**
@@ -355,6 +371,9 @@ public class LocalStudioModel implements ExecutionDiversion {
 
     public void onShutdown() {
         logger.info("Shutting down, performing cleanup tasks");
+        if (dependencyManager != null) {
+            dependencyManager.undeployDependencies();
+        }
         for (Path directory : directoriesToCleanupOnShutdown) {
             if (!Files.isDirectory(directory)) {
                 logger.warn("Directory {} is not a usable directory, unable to cleanup", directory.toAbsolutePath());
