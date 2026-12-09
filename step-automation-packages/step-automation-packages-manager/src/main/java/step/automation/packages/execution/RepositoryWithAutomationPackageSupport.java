@@ -34,6 +34,7 @@ import step.core.accessors.LayeredAccessor;
 import step.core.artefacts.AbstractArtefact;
 import step.core.artefacts.reports.ReportNodeStatus;
 import step.core.execution.ExecutionContext;
+import step.core.execution.ExecutionContextBindings;
 import step.core.execution.model.ExecutionParameters;
 import step.core.execution.model.IsolatedAutomationPackageExecutionParameters;
 import step.core.maven.MavenArtifactIdentifier;
@@ -374,9 +375,11 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
         AutomationPackageManager apManager = ctx.getAutomationPackageManager();
         List<Plan> plans = getFilteredPackagePlans(ap, repositoryParameters, apManager).collect(Collectors.toList());
         if (!isWrapPlansIntoTestSet(repositoryParameters) && plans.size() == 1 && TestSetTestRunsParser.isTestSet(plans.get(0))) {
-            // Called plans are resolved within the package first, then among the globally available plans
+            // Called plans are resolved within the package and its dependencies first, then among the globally available plans
             InMemoryPlanAccessor packagePlanAccessor = new InMemoryPlanAccessor();
-            apManager.getPackagePlans(ap.getId()).forEach(packagePlanAccessor::save);
+            getPackageAndDependencyIds(ap).forEach(packageId -> apManager.getPackagePlans(packageId).forEach(packagePlanAccessor::save));
+            Map<String, Object> bindings = ExecutionContextBindings.withAutomationPackage(null, ap.getId().toHexString(),
+                apManager.getAutomationPackageAccessor());
             PlanAccessor testSetPlanAccessor = packagePlanAccessor;
             ObjectPredicate planPredicate = o -> true;
             if (planAccessor != null) {
@@ -385,7 +388,7 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
                 planPredicate = o -> (o instanceof Plan && packagePlanAccessor.get(((Plan) o).getId()) != null)
                     || objectPredicate == null || objectPredicate.test(o);
             }
-            return new TestSetTestRunsParser(testSetPlanAccessor, expressionHandler).getTestRuns(plans.get(0), planPredicate);
+            return new TestSetTestRunsParser(testSetPlanAccessor, expressionHandler).getTestRuns(plans.get(0), planPredicate, bindings);
         }
         return plans.stream().map(plan -> new TestRunStatus(getPlanName(plan), getPlanName(plan), ReportNodeStatus.NORUN)).collect(Collectors.toList());
     }
@@ -507,7 +510,8 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
             functionAccessor
         );
 
-        // create single automation package in isolated manager
+        // create the automation package in the isolated manager. Its dependencies are deployed in the same manager
+        ObjectId automationPackageId;
         try (FileInputStream fis = new FileInputStream(apFile.getFile());
              FileInputStream kwLibFis = (keywordLibraryFile != null && keywordLibraryFile.getFile() != null) ?
                  new FileInputStream(keywordLibraryFile.getFile()) : null) {
@@ -522,12 +526,13 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
             if (kwLibFis != null) {
                 paramBuilder.withApLibrarySource(AutomationPackageFileSource.withInputStream(kwLibFis, keywordLibraryFile.getFile().getName()));
             }
-            inMemoryPackageManager.createOrUpdateAutomationPackage(paramBuilder.build());
+            automationPackageId = inMemoryPackageManager.createOrUpdateAutomationPackage(paramBuilder.build()).getId();
         } catch (IOException e) {
             throw new AutomationPackageManagerException("Cannot read the AP file: " + apFile.getFile().getName());
         }
 
-        IsolatedPackageExecutionContext res = new IsolatedPackageExecutionContext(contextId, sharedContextId, inMemoryPackageManager, shared);
+        IsolatedPackageExecutionContext res = new IsolatedPackageExecutionContext(contextId, sharedContextId, inMemoryPackageManager,
+            automationPackageId, shared);
         if (shared) {
             sharedPackageExecutionContexts.put(sharedContextId, res);
             if (log.isDebugEnabled()) {
@@ -558,11 +563,14 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
 
         planAccessor.save(plan);
 
-        // save ALL plans from AP to the execution context to support the 'callPlan' artefact
+        // save ALL plans from AP and its dependencies to the execution context to support the 'callPlan' artefact
         // (if some plan from the AP is call from 'callPlan', it should be saved in execution context)
-        for (Plan packagePlan : apManager.getPackagePlans(automationPackage.getId())) {
-            enrichPlan(context, packagePlan);
-            planAccessor.save(packagePlan);
+        List<ObjectId> packageIds = getPackageAndDependencyIds(automationPackage);
+        for (ObjectId packageId : packageIds) {
+            for (Plan packagePlan : apManager.getPackagePlans(packageId)) {
+                enrichPlan(context, packagePlan);
+                planAccessor.save(packagePlan);
+            }
         }
 
         // populate function accessor for execution context with all functions loaded from AP
@@ -571,7 +579,9 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
         if (plan.getFunctions() != null) {
             plan.getFunctions().iterator().forEachRemaining(functionsForSave::add);
         }
-        functionsForSave.addAll(apManager.getPackageFunctions(automationPackage.getId()));
+        for (ObjectId packageId : packageIds) {
+            functionsForSave.addAll(apManager.getPackageFunctions(packageId));
+        }
         functionAccessor.save(functionsForSave);
 
         ResourceManager contextResourceManager = context.getResourceManager();
@@ -603,6 +613,16 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
         result.setSuccessful(true);
 
         return result;
+    }
+
+    /**
+     * @return the id of the automation package, then the ids of its dependencies in declaration order
+     */
+    private static List<ObjectId> getPackageAndDependencyIds(AutomationPackage automationPackage) {
+        List<ObjectId> packageIds = new ArrayList<>();
+        packageIds.add(automationPackage.getId());
+        automationPackage.getAutomationPackageDependencyIds().forEach(id -> packageIds.add(new ObjectId(id)));
+        return packageIds;
     }
 
     public static class AutomationPackageFile {
@@ -668,16 +688,21 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
         private final String contextId;
         private final String sharedContextId;
         private final AutomationPackageManager inMemoryManager;
+        private final ObjectId automationPackageId;
         private final boolean shared;
 
         /**
-         * @param contextId       the id of the context under which the AP and library files are stored for re-executions
-         * @param sharedContextId the id of this context instance, identifying it in the executions using it when it is shared
+         * @param contextId           the id of the context under which the AP and library files are stored for re-executions
+         * @param sharedContextId     the id of this context instance, identifying it in the executions using it when it is shared
+         * @param inMemoryManager     the isolated manager. It also contains the dependencies of the automation package
+         * @param automationPackageId the id of the executed automation package in the isolated manager
          */
-        public IsolatedPackageExecutionContext(String contextId, String sharedContextId, AutomationPackageManager inMemoryManager, boolean shared) {
+        public IsolatedPackageExecutionContext(String contextId, String sharedContextId, AutomationPackageManager inMemoryManager,
+                                               ObjectId automationPackageId, boolean shared) {
             this.contextId = contextId;
             this.sharedContextId = sharedContextId;
-            this.inMemoryManager = inMemoryManager;
+            this.inMemoryManager = Objects.requireNonNull(inMemoryManager, "inMemoryManager must not be null");
+            this.automationPackageId = Objects.requireNonNull(automationPackageId, "automationPackageId must not be null");
             this.shared = shared;
         }
 
@@ -696,7 +721,7 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
 
         @Override
         public AutomationPackage getAutomationPackage() {
-            return inMemoryManager.getAllAutomationPackages(null).findFirst().orElse(null);
+            return inMemoryManager.getAutomationPackageAccessor().get(automationPackageId);
         }
 
         @Override
@@ -708,8 +733,8 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
         public void close() throws IOException {
             // cleanup the associated automation package manager and remove this context from the shared map in case of shared context
             log.info("Cleanup isolated execution context");
-            // Wipe the materialised apResource cache of the isolated package before disposing the
-            // manager (the AP is still reachable here). The cache root lives on the MAIN manager.
+            // Wipe the materialised apResource cache of the isolated packages before disposing the
+            // manager (the APs are still reachable here). The cache root lives on the MAIN manager.
             wipeApResourceCache();
             //In case the Package execution context is shared (i.e. when triggering isolated executions from CLI), we close the shared context
             //and remove it from the shared map
@@ -727,17 +752,21 @@ public abstract class RepositoryWithAutomationPackageSupport extends AbstractRep
             }
         }
 
+        /**
+         * Wipes the cache of the executed automation package and of its dependencies, all in the isolated manager
+         */
         private void wipeApResourceCache() {
             File cacheRoot = manager.getApResourceCacheRoot();
-            AutomationPackage automationPackage = getAutomationPackage();
-            if (cacheRoot == null || automationPackage == null) {
+            if (cacheRoot == null) {
                 return;
             }
-            String apId = automationPackage.getId().toHexString();
-            if (!ApResourceCache.wipe(cacheRoot, apId)) {
-                log.warn("Unable to fully wipe the apResource cache directory {}",
-                    ApResourceCache.apDirectory(cacheRoot, apId).getAbsolutePath());
-            }
+            inMemoryManager.getAllAutomationPackages(null).forEach(automationPackage -> {
+                String apId = automationPackage.getId().toHexString();
+                if (!ApResourceCache.wipe(cacheRoot, apId)) {
+                    log.warn("Unable to fully wipe the apResource cache directory {}",
+                        ApResourceCache.apDirectory(cacheRoot, apId).getAbsolutePath());
+                }
+            });
         }
     }
 }
