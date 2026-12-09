@@ -43,12 +43,17 @@ import step.core.deployment.ControllerServiceException;
 import step.core.dynamicbeans.DynamicJsonObjectResolver;
 import step.core.dynamicbeans.DynamicJsonValueResolver;
 import step.core.entities.EntityConstants;
+import step.core.execution.ExecutionContextBindings;
 import step.core.objectenricher.ObjectPredicate;
 import step.core.objectenricher.ObjectPredicateFactory;
 import step.framework.server.Session;
 import step.framework.server.security.Secured;
 import step.framework.server.security.SecuredContext;
 import step.plans.parser.yaml.YamlPlanReader;
+import step.parameter.ParameterManager;
+import step.parameter.ParameterScope;
+import step.plugins.screentemplating.ScreenInputAccessor;
+import step.plugins.screentemplating.ScreenTemplatePlugin;
 
 import java.io.ByteArrayInputStream;
 import java.util.*;
@@ -71,9 +76,73 @@ public class PlanServices extends AbstractEntityServices<Plan> {
     private ArtefactHandlerRegistry artefactHandlerRegistry;
 
     private final YamlPlanReader yamlPlanReader = new YamlPlanReader();
+    private final PlanVariableSuggestions variableSuggestions = new PlanVariableSuggestions();
 
     public PlanServices() {
         super(EntityConstants.plans);
+    }
+
+    @Operation(description = "Returns potential variable names available at a plan node without evaluating expressions. " +
+        "Accepts the current editor plan, including unsaved changes, or a persisted plan ID. " +
+        "An optional parentExpression returns its known properties from model metadata and literal plan map keys. " +
+        "Conditional declarations may only exist at runtime. Values and unknown runtime properties are not returned.")
+    @POST
+    @Path("/variables/autocomplete")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secured(right = "{entity}-read")
+    public List<PlanVariableSuggestion> getVariableSuggestions(PlanVariableAutocompleteRequest request) {
+        if (request == null || request.nodeId() == null || request.nodeId().isBlank()
+            || request.field() == null || request.field().isBlank()) {
+            throw new BadRequestException("A node ID and field are required");
+        }
+        Plan plan = request.plan();
+        if (plan == null) {
+            if (request.planId() == null || !org.bson.types.ObjectId.isValid(request.planId())) {
+                throw new BadRequestException("A plan or valid plan ID is required");
+            }
+            plan = planAccessor.get(request.planId());
+            if (plan == null) {
+                throw new NotFoundException("Plan not found");
+            }
+        } else if (request.planId() != null && !request.planId().equals(plan.getId().toString())) {
+            throw new BadRequestException("The plan snapshot does not match the plan ID");
+        }
+        assertEntityIsReadableInContext(plan);
+
+        ObjectPredicate predicate = getObjectPredicate();
+        List<PlanVariableSuggestion> globals = new ArrayList<>();
+        ScreenInputAccessor inputs = getContext().get(ScreenInputAccessor.class);
+        if (inputs != null) {
+            inputs.getScreenInputsByScreenId(ScreenTemplatePlugin.EXECUTION_PARAMETERS).stream()
+                .filter(input -> predicate == null || predicate.test(input))
+                .filter(input -> input.getInput() != null)
+                .forEach(input -> globals.add(new PlanVariableSuggestion(input.getInput().getId(), "string")));
+        }
+        if (request.executionParameterNames() != null) {
+            request.executionParameterNames().forEach(name -> globals.add(new PlanVariableSuggestion(name, "string")));
+        }
+        if (getSession() != null && getSession().getUser() != null) {
+            globals.add(new PlanVariableSuggestion("user", "string"));
+        }
+        ParameterManager parameters = getContext().get(ParameterManager.class);
+        if (parameters != null) {
+            parameters.getParameterAccessor().getAll().forEachRemaining(parameter -> {
+                if ((predicate == null || predicate.test(parameter))
+                    && (parameter.getScope() == null || parameter.getScope() == ParameterScope.GLOBAL)
+                    && !ParameterManager.isProtected(parameter)) {
+                    globals.add(new PlanVariableSuggestion(parameter.getKey(),
+                        parameter.getValue() != null && !parameter.getValue().isDynamic() ? "string" : "unknown"));
+                }
+            });
+        }
+        boolean sensitiveBindings = getContext().getConfiguration()
+            .getPropertyAsBoolean(ExecutionContextBindings.CONFIG_KEY_ALLOW_SENSITIVE_GROOVY_BINDINGS, false);
+        try {
+            return variableSuggestions.getSuggestions(plan, request.nodeId(), globals, sensitiveBindings, request.parentExpression());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage());
+        }
     }
 
     @PostConstruct
