@@ -94,19 +94,19 @@ public class PlanServices extends AbstractEntityServices<Plan> {
     public List<PlanVariableSuggestion> getVariableSuggestions(PlanVariableAutocompleteRequest request) {
         if (request == null || request.nodeId() == null || request.nodeId().isBlank()
             || request.field() == null || request.field().isBlank()) {
-            throw new BadRequestException("A node ID and field are required");
+            throw new ControllerServiceException(400, "A node ID and field are required");
         }
         Plan plan = request.plan();
         if (plan == null) {
             if (request.planId() == null || !org.bson.types.ObjectId.isValid(request.planId())) {
-                throw new BadRequestException("A plan or valid plan ID is required");
+                throw new ControllerServiceException(400, "A plan or valid plan ID is required");
             }
             plan = planAccessor.get(request.planId());
             if (plan == null) {
-                throw new NotFoundException("Plan not found");
+                throw new ControllerServiceException(404, "Plan not found");
             }
         } else if (request.planId() != null && !request.planId().equals(plan.getId().toString())) {
-            throw new BadRequestException("The plan snapshot does not match the plan ID");
+            throw new ControllerServiceException(400, "The plan snapshot does not match the plan ID");
         }
         assertEntityIsReadableInContext(plan);
 
@@ -141,7 +141,7 @@ public class PlanServices extends AbstractEntityServices<Plan> {
         try {
             return variableSuggestions.getSuggestions(plan, request.nodeId(), globals, sensitiveBindings, request.parentExpression());
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException(e.getMessage());
+            throw new ControllerServiceException(400, e.getMessage());
         }
     }
 

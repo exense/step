@@ -16,6 +16,7 @@ import step.core.execution.ExecutionContextBindings;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -149,13 +150,42 @@ public class PlanVariableSuggestions {
 
     private void addCompletedStep(Map<String, PlanVariableSuggestion> suggestions, AbstractArtefact artefact) {
         if (artefact instanceof Set set) {
-            DynamicValue<String> value = set.getValue();
-            add(suggestions, literalName(set.getKey()), value != null && !value.isDynamic() ? "string" : "unknown");
+            addSetVariable(suggestions, set);
         }
         if (artefact instanceof CallFunction) {
             add(suggestions, "previous", "object");
+            if (artefact.getChildren() != null && !artefact.getChildren().isEmpty()) {
+                Map<String, PlanVariableSuggestion> localVariables = new LinkedHashMap<>();
+                steps(artefact.getBefore()).forEach(step -> addCompletedStep(localVariables, step));
+                artefact.getChildren().forEach(child -> addKeywordExports(suggestions, child, localVariables.keySet()));
+                steps(artefact.getAfter()).forEach(child -> addKeywordExports(suggestions, child, localVariables.keySet()));
+            }
         }
         add(suggestions, "report", "ReportNode");
+    }
+
+    private void addSetVariable(Map<String, PlanVariableSuggestion> suggestions, Set set) {
+        DynamicValue<String> value = set.getValue();
+        add(suggestions, literalName(set.getKey()), value != null && !value.isDynamic() ? "string" : "unknown");
+    }
+
+    private void addKeywordExports(Map<String, PlanVariableSuggestion> suggestions, AbstractArtefact artefact,
+                                   java.util.Set<String> localVariables) {
+        if (artefact instanceof Set set && !localVariables.contains(literalName(set.getKey()))) {
+            addSetVariable(suggestions, set);
+        }
+        for (AbstractArtefact child : artefact.allChildren()) {
+            // A nested keyword's own callReport redirects its body/after Sets to a different parent scope.
+            if (artefact instanceof CallFunction && artefact.getChildren() != null && !artefact.getChildren().isEmpty()
+                && !steps(artefact.getBefore()).contains(child)) {
+                continue;
+            }
+            Map<String, PlanVariableSuggestion> enclosingVariables = new LinkedHashMap<>();
+            addEnclosingVariables(enclosingVariables, artefact, child);
+            java.util.Set<String> childLocals = new HashSet<>(localVariables);
+            childLocals.addAll(enclosingVariables.keySet());
+            addKeywordExports(suggestions, child, childLocals);
+        }
     }
 
     private String literalName(DynamicValue<String> value) {

@@ -2,11 +2,10 @@ package step.core.plans;
 
 import ch.exense.commons.app.Configuration;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.ws.rs.BadRequestException;
-import jakarta.ws.rs.ForbiddenException;
-import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.core.MediaType;
 import org.bson.types.ObjectId;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import step.artefacts.Echo;
 import step.artefacts.Sequence;
 import step.attachments.AttachmentMeta;
@@ -16,6 +15,8 @@ import step.core.access.User;
 import step.core.accessors.AbstractIdentifiableObject;
 import step.core.accessors.DefaultJacksonMapperProvider;
 import step.core.accessors.InMemoryAccessor;
+import step.core.controller.errorhandling.ErrorFilter;
+import step.core.deployment.ControllerServiceException;
 import step.core.dynamicbeans.DynamicValue;
 import step.core.artefacts.reports.ReportNode;
 import step.core.objectenricher.ObjectPredicate;
@@ -110,11 +111,11 @@ public class PlanVariableAutocompleteTest {
             "currentReport.attachments[0].name", java.util.Map.of("currentReport", report)));
         assertTrue(service.getVariableSuggestions(new PlanVariableAutocompleteRequest(plan.getId().toString(),
             selected.getId().toString(), "text", plan, null, "currentArtefact[0]")).isEmpty());
-        assertThrows(BadRequestException.class, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(
+        assertHttpStatus(400, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(
             plan.getId().toString(), selected.getId().toString(), "text", plan, null, "currentReport.attachments[runCode()]")));
         assertTrue(service.getVariableSuggestions(new PlanVariableAutocompleteRequest(plan.getId().toString(),
             selected.getId().toString(), "text", plan, null, "host")).isEmpty());
-        assertThrows(BadRequestException.class, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(
+        assertHttpStatus(400, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(
             plan.getId().toString(), selected.getId().toString(), "text", plan, null, "currentArtefact.getClass()")));
     }
 
@@ -129,12 +130,20 @@ public class PlanVariableAutocompleteTest {
         String nodeId = plan.getRoot().getId().toString();
         assertFalse(service.getVariableSuggestions(new PlanVariableAutocompleteRequest(plan.getId().toString(), nodeId, "text", null, null)).isEmpty());
         assertSame(plan, service.checkedPlan);
-        assertThrows(BadRequestException.class, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(plan.getId().toString(), "missing", "text", null, null)));
-        assertThrows(BadRequestException.class, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest("invalid", nodeId, "text", null, null)));
-        assertThrows(NotFoundException.class, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(new ObjectId().toString(), nodeId, "text", null, null)));
-        assertThrows(BadRequestException.class, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(new ObjectId().toString(), nodeId, "text", plan, null)));
+        assertHttpStatus(400, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(plan.getId().toString(), "missing", "text", null, null)));
+        assertHttpStatus(400, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest("invalid", nodeId, "text", null, null)));
+        assertHttpStatus(404, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(new ObjectId().toString(), nodeId, "text", null, null)));
+        assertHttpStatus(400, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(new ObjectId().toString(), nodeId, "text", plan, null)));
         service.denyAccess = true;
-        assertThrows(ForbiddenException.class, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(plan.getId().toString(), nodeId, "text", null, null)));
+        assertHttpStatus(403, () -> service.getVariableSuggestions(new PlanVariableAutocompleteRequest(plan.getId().toString(), nodeId, "text", null, null)));
+    }
+
+    private static void assertHttpStatus(int status, ThrowingRunnable request) {
+        ControllerServiceException exception = assertThrows(ControllerServiceException.class, request);
+        try (var response = new ErrorFilter().toResponse(exception)) {
+            assertEquals(status, response.getStatus());
+            assertEquals(MediaType.APPLICATION_JSON_TYPE, response.getMediaType());
+        }
     }
 
     private static class Service extends PlanServices {
@@ -156,7 +165,7 @@ public class PlanVariableAutocompleteTest {
         @Override protected void assertEntityIsReadableInContext(AbstractIdentifiableObject entity) {
             checkedPlan = entity;
             if (denyAccess) {
-                throw new ForbiddenException();
+                throw new ControllerServiceException(403, "Plan access denied");
             }
         }
     }
