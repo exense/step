@@ -352,6 +352,20 @@ public class AutomationPackageManagerOSTest extends AbstractAutomationPackageMan
     }
 
     @Test
+    public void testInvalidKeywordCallPackageErrorMessage() throws IOException {
+        // the package can't be read, its name is unknown and the error refers to the file name instead
+        File zip = zipTestResourceFolder("invalid-call-keyword", "automation-package.yml");
+        try (InputStream is = new FileInputStream(zip)) {
+            AutomationPackageUpdateParameter parameters = new AutomationPackageUpdateParameterBuilder().forJunit()
+                .withAllowUpdate(false).withApSource(AutomationPackageFileSource.withInputStream(is, "invalid-call-keyword.zip")).build();
+            AutomationPackageManagerException ex = Assert.assertThrows(AutomationPackageManagerException.class, () -> manager.createOrUpdateAutomationPackage(parameters));
+            assertEquals("""
+                Unable to update the automation package from file 'invalid-call-keyword.zip'. Caused by: Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:automation-package.yml:
+                Line 10, Column 24: must be valid to one and only one schema, but 0 are valid""", ex.getMessage());
+        }
+    }
+
+    @Test
     public void testUnreadablePackageErrorMessageFromFragment() throws IOException {
         // the package can't be read, its name is unknown and the error refers to the file name instead
         File zip = zipTestResourceFolder("invalid-fragment-in-subfolder", "automation-package.yml", "plans/invalid plan.yml");

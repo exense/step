@@ -51,7 +51,6 @@ public class JsonSchemaValidator {
         return errors.stream().map(e -> Map.entry(getPropertyPath(e), e))
             .sorted(Comparator.comparing(o -> ((Map.Entry<String, Error>) o).getKey()).reversed())
             .filter(e ->
-
                 !previousLeaf.getAndSet(e.getKey()).startsWith(e.getKey())
             ).map(Map.Entry::getValue);
     }
