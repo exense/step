@@ -45,6 +45,8 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static step.core.Constants.STEP_YAML_SCHEMA_VERSION_STRING;
+
 /**
  * Executes keywords streaming a file while they run, on local agents started as separate processes, and checks that
  * the file is saved with the other attachments.
@@ -127,7 +129,7 @@ public class StreamingAttachmentsLocalExecutionTest {
              InputStream keywordClass = StreamingKeywords.class.getClassLoader().getResourceAsStream(className)) {
             zip.putNextEntry(new ZipEntry("automation-package.yml"));
             zip.write(String.join("\n",
-                "version: 1.3.0",
+                "version: " + STEP_YAML_SCHEMA_VERSION_STRING,
                 "name: \"Java streaming attachments\"",
                 "plans:",
                 "  - name: \"Java streaming plan\"",

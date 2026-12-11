@@ -1,4 +1,4 @@
-version: 1.3.0
+version: 1.4.0
 name: "My package"
 keywords:
   - JMeter:
@@ -12,7 +12,7 @@ plans:
   - name: "Test excel plan"
     root:
       sequence:
-        name: Sequence
+        nodeName: Sequence
         children:
           - forEach:
               description: "test excel"
@@ -27,7 +27,7 @@ plans:
   - name: "Test excel plan in before section"
     root:
       sequence:
-        name: Sequence
+        nodeName: Sequence
         before:
           steps:
             - dataSet:
