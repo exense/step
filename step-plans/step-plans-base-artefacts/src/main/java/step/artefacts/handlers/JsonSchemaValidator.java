@@ -28,12 +28,9 @@ import com.networknt.schema.serialization.DefaultNodeReader;
 import com.networknt.schema.utils.JsonNodes;
 import org.json.JSONException;
 
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Stream;
 
 public class JsonSchemaValidator {
 
@@ -42,18 +39,6 @@ public class JsonSchemaValidator {
             .nodeReader(DefaultNodeReader.Builder::locationAware)
             .build();
 
-
-    public static Stream<Error> filterDuplicateErrors(List<Error> errors) {
-
-
-        AtomicReference<String> previousLeaf = new AtomicReference<>("");
-
-        return errors.stream().map(e -> Map.entry(getPropertyPath(e), e))
-            .sorted(Comparator.comparing(o -> ((Map.Entry<String, Error>) o).getKey()).reversed())
-            .filter(e ->
-                !previousLeaf.getAndSet(e.getKey()).startsWith(e.getKey())
-            ).map(Map.Entry::getValue);
-    }
 
     private static String getPropertyPath(Error o) {
         if (o.getProperty() == null) return o.getInstanceLocation().toString();
@@ -65,7 +50,7 @@ public class JsonSchemaValidator {
 
         try {
             Schema schema = REGISTRY.getSchema(schemaJson);
-            List<Error> errors = filterDuplicateErrors(schema.validate(nodeToValidate)).toList();
+            List<Error> errors = schema.validate(nodeToValidate);
 
             if (errors.isEmpty()) return;
 
@@ -94,7 +79,7 @@ public class JsonSchemaValidator {
             // If not removed, descriptors and fragments which require a migration will fail as the
             // first step of migration does not change the version to the newest, so that it gets passed on to subsequent
             // migrations.
-            errors = filterDuplicateErrors(errors)
+            errors = errors.stream()
                 .filter(e -> !e.getSchemaLocation().toString().equals("#/properties/version/const")).toList();
 
             if (errors.isEmpty()) return;

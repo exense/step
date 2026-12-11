@@ -28,6 +28,7 @@ import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class JsonSchemaValidationException extends RuntimeException {
 
@@ -61,12 +62,18 @@ public class JsonSchemaValidationException extends RuntimeException {
         this(errors, new HashMap<>());
     }
 
-    public List<String> getFormattedErrorMessages() {
-        return errors.stream().map(e -> MessageFormat.format(e.lineNumber() != 0 ? "Line {0}, Column {1}: {3}" : "Path {2}: {3}", e.lineNumber(), e.columnNumber(), e.path(), e.message())).toList();
-    }
-
-    public void applyJsonLocationMappings() {
-
+    public String getFormattedErrorMessages() {
+        StringBuilder message = new StringBuilder();
+        AtomicReference<String> lastLocation = new AtomicReference<>("");
+        for (JsonSchemaValidationError error : errors) {
+            String location = MessageFormat.format(error.lineNumber() != 0 ? "Line {0}, Column {1}" : "Path {2}", error.lineNumber, error.columnNumber, error.path);
+            if (lastLocation.getAndSet(location).equals(location)) {
+                message.append("; ").append(error.message);
+            } else {
+                message.append("\n").append(location).append(": ").append(error.message);
+            }
+        }
+        return message.toString();
     }
 
     public List<JsonSchemaValidationError> getValidationErrors() {

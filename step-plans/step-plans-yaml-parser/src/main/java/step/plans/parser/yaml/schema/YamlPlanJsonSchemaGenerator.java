@@ -364,12 +364,21 @@ public class YamlPlanJsonSchemaGenerator {
 
     private JsonObjectBuilder createArtefactDef(Map<String, String> artefactImplReferences) {
         JsonArrayBuilder arrayBuilder = jsonProvider.createArrayBuilder();
+        JsonObjectBuilder propertiesBuilder = jsonProvider.createObjectBuilder();
         for (Map.Entry<String, String> entry : artefactImplReferences.entrySet()) {
-            arrayBuilder.add(YamlJsonSchemaHelper.addRef(jsonProvider.createObjectBuilder(), entry.getKey()));
+            propertiesBuilder.add(entry.getValue(), jsonProvider.createObjectBuilder().add("type", "object"));
+            arrayBuilder.add(
+                jsonProvider.createObjectBuilder()
+                    .add("if", jsonProvider.createObjectBuilder().add("required", jsonProvider.createArrayBuilder().add(entry.getValue())))
+                    .add("then", YamlJsonSchemaHelper.addRef(jsonProvider.createObjectBuilder(), entry.getKey()))
+            );
         }
         return jsonProvider.createObjectBuilder()
             .add("type", "object")
-            .add("oneOf", arrayBuilder);
+            .add("allOf", arrayBuilder)
+            .add("properties", propertiesBuilder)
+            .add("minProperties", 1)
+            .add("additionalProperties", false);
     }
 
     private JsonNode fromJakartaToJsonNode(JsonObjectBuilder objectBuilder) throws JsonProcessingException {

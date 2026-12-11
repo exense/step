@@ -2461,115 +2461,463 @@
     },
     "ArtefactDef": {
       "type": "object",
-      "oneOf": [
+      "allOf": [
         {
-          "$ref": "#/definitions/AssertDef"
+          "if": {
+            "required": [
+              "assert"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/AssertDef"
+          }
         },
         {
-          "$ref": "#/definitions/CallKeywordDef"
+          "if": {
+            "required": [
+              "callKeyword"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/CallKeywordDef"
+          }
         },
         {
-          "$ref": "#/definitions/CallPlanDef"
+          "if": {
+            "required": [
+              "callPlan"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/CallPlanDef"
+          }
         },
         {
-          "$ref": "#/definitions/CaseDef"
+          "if": {
+            "required": [
+              "case"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/CaseDef"
+          }
         },
         {
-          "$ref": "#/definitions/CheckDef"
+          "if": {
+            "required": [
+              "check"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/CheckDef"
+          }
         },
         {
-          "$ref": "#/definitions/DataSetDef"
+          "if": {
+            "required": [
+              "dataSet"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/DataSetDef"
+          }
         },
         {
-          "$ref": "#/definitions/EchoDef"
+          "if": {
+            "required": [
+              "echo"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/EchoDef"
+          }
         },
         {
-          "$ref": "#/definitions/ExportDef"
+          "if": {
+            "required": [
+              "export"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/ExportDef"
+          }
         },
         {
-          "$ref": "#/definitions/FailureDef"
+          "if": {
+            "required": [
+              "failure"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/FailureDef"
+          }
         },
         {
-          "$ref": "#/definitions/ForDef"
+          "if": {
+            "required": [
+              "for"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/ForDef"
+          }
         },
         {
-          "$ref": "#/definitions/ForEachDef"
+          "if": {
+            "required": [
+              "forEach"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/ForEachDef"
+          }
         },
         {
-          "$ref": "#/definitions/IfDef"
+          "if": {
+            "required": [
+              "if"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/IfDef"
+          }
         },
         {
-          "$ref": "#/definitions/PerformanceAssertDef"
+          "if": {
+            "required": [
+              "performanceAssert"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/PerformanceAssertDef"
+          }
         },
         {
-          "$ref": "#/definitions/PlaceholderDef"
+          "if": {
+            "required": [
+              "placeholder"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/PlaceholderDef"
+          }
         },
         {
-          "$ref": "#/definitions/RetryIfFailsDef"
+          "if": {
+            "required": [
+              "retryIfFails"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/RetryIfFailsDef"
+          }
         },
         {
-          "$ref": "#/definitions/ReturnDef"
+          "if": {
+            "required": [
+              "return"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/ReturnDef"
+          }
         },
         {
-          "$ref": "#/definitions/ScriptDef"
+          "if": {
+            "required": [
+              "script"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/ScriptDef"
+          }
         },
         {
-          "$ref": "#/definitions/SequenceDef"
+          "if": {
+            "required": [
+              "sequence"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/SequenceDef"
+          }
         },
         {
-          "$ref": "#/definitions/SessionDef"
+          "if": {
+            "required": [
+              "session"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/SessionDef"
+          }
         },
         {
-          "$ref": "#/definitions/SetDef"
+          "if": {
+            "required": [
+              "set"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/SetDef"
+          }
         },
         {
-          "$ref": "#/definitions/SleepDef"
+          "if": {
+            "required": [
+              "sleep"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/SleepDef"
+          }
         },
         {
-          "$ref": "#/definitions/StreamingArtefactDef"
+          "if": {
+            "required": [
+              "streamingArtefact"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/StreamingArtefactDef"
+          }
         },
         {
-          "$ref": "#/definitions/SwitchDef"
+          "if": {
+            "required": [
+              "switch"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/SwitchDef"
+          }
         },
         {
-          "$ref": "#/definitions/SynchronizedDef"
+          "if": {
+            "required": [
+              "synchronized"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/SynchronizedDef"
+          }
         },
         {
-          "$ref": "#/definitions/TestCaseDef"
+          "if": {
+            "required": [
+              "testCase"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/TestCaseDef"
+          }
         },
         {
-          "$ref": "#/definitions/TestScenarioDef"
+          "if": {
+            "required": [
+              "testScenario"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/TestScenarioDef"
+          }
         },
         {
-          "$ref": "#/definitions/TestSetDef"
+          "if": {
+            "required": [
+              "testSet"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/TestSetDef"
+          }
         },
         {
-          "$ref": "#/definitions/ThreadGroupDef"
+          "if": {
+            "required": [
+              "threadGroup"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/ThreadGroupDef"
+          }
         },
         {
-          "$ref": "#/definitions/WhileDef"
+          "if": {
+            "required": [
+              "while"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/WhileDef"
+          }
         }
-      ]
+      ],
+      "properties": {
+        "assert": {
+          "type": "object"
+        },
+        "callKeyword": {
+          "type": "object"
+        },
+        "callPlan": {
+          "type": "object"
+        },
+        "case": {
+          "type": "object"
+        },
+        "check": {
+          "type": "object"
+        },
+        "dataSet": {
+          "type": "object"
+        },
+        "echo": {
+          "type": "object"
+        },
+        "export": {
+          "type": "object"
+        },
+        "failure": {
+          "type": "object"
+        },
+        "for": {
+          "type": "object"
+        },
+        "forEach": {
+          "type": "object"
+        },
+        "if": {
+          "type": "object"
+        },
+        "performanceAssert": {
+          "type": "object"
+        },
+        "placeholder": {
+          "type": "object"
+        },
+        "retryIfFails": {
+          "type": "object"
+        },
+        "return": {
+          "type": "object"
+        },
+        "script": {
+          "type": "object"
+        },
+        "sequence": {
+          "type": "object"
+        },
+        "session": {
+          "type": "object"
+        },
+        "set": {
+          "type": "object"
+        },
+        "sleep": {
+          "type": "object"
+        },
+        "streamingArtefact": {
+          "type": "object"
+        },
+        "switch": {
+          "type": "object"
+        },
+        "synchronized": {
+          "type": "object"
+        },
+        "testCase": {
+          "type": "object"
+        },
+        "testScenario": {
+          "type": "object"
+        },
+        "testSet": {
+          "type": "object"
+        },
+        "threadGroup": {
+          "type": "object"
+        },
+        "while": {
+          "type": "object"
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
     },
     "RootArtefactDef": {
       "type": "object",
-      "oneOf": [
+      "allOf": [
         {
-          "$ref": "#/definitions/SequenceDef"
+          "if": {
+            "required": [
+              "sequence"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/SequenceDef"
+          }
         },
         {
-          "$ref": "#/definitions/TestCaseDef"
+          "if": {
+            "required": [
+              "testCase"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/TestCaseDef"
+          }
         },
         {
-          "$ref": "#/definitions/TestScenarioDef"
+          "if": {
+            "required": [
+              "testScenario"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/TestScenarioDef"
+          }
         },
         {
-          "$ref": "#/definitions/TestSetDef"
+          "if": {
+            "required": [
+              "testSet"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/TestSetDef"
+          }
         },
         {
-          "$ref": "#/definitions/ThreadGroupDef"
+          "if": {
+            "required": [
+              "threadGroup"
+            ]
+          },
+          "then": {
+            "$ref": "#/definitions/ThreadGroupDef"
+          }
         }
-      ]
+      ],
+      "properties": {
+        "sequence": {
+          "type": "object"
+        },
+        "testCase": {
+          "type": "object"
+        },
+        "testScenario": {
+          "type": "object"
+        },
+        "testSet": {
+          "type": "object"
+        },
+        "threadGroup": {
+          "type": "object"
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
     },
     "ArtefactArrayDef": {
       "type": "array",

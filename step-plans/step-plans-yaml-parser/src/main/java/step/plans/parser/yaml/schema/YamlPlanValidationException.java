@@ -32,10 +32,10 @@ public class YamlPlanValidationException extends RuntimeException {
     }
 
     public YamlPlanValidationException(JsonSchemaValidationException cause) {
-        super("YAML Plan Validation Errors occurred:\n" + String.join("\n", cause.getFormattedErrorMessages()), cause);
+        super("YAML Plan Validation Errors occurred:" + cause.getFormattedErrorMessages(), cause);
     }
 
     public YamlPlanValidationException(JsonSchemaValidationException cause, String location) {
-        super("YAML Plan Validation Errors occurred in " + location + ":\n" + String.join("\n", cause.getFormattedErrorMessages()), cause);
+        super("YAML Plan Validation Errors occurred in " + location + ":" + cause.getFormattedErrorMessages(), cause);
     }
 }

@@ -361,7 +361,7 @@ public class AutomationPackageManagerOSTest extends AbstractAutomationPackageMan
             AutomationPackageManagerException ex = Assert.assertThrows(AutomationPackageManagerException.class, () -> manager.createOrUpdateAutomationPackage(parameters));
             assertEquals("""
                 Unable to update the automation package from file 'invalid-call-keyword.zip'. Caused by: Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:automation-package.yml:
-                Line 10, Column 24: must be valid to one and only one schema, but 0 are valid""", ex.getMessage());
+                Line 10, Column 24: must be valid to one and only one schema, but 0 are valid; array found, string expected; array found, object expected""", ex.getMessage());
         }
     }
 
