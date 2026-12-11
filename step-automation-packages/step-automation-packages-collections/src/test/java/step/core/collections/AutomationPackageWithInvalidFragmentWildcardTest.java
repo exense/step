@@ -41,10 +41,7 @@ public class AutomationPackageWithInvalidFragmentWildcardTest {
         } catch (AutomationPackageReadingException e) {
             Assert.assertEquals("""
                 Unable to read the automation package yaml. Caused by: YAML Plan Validation Errors occurred in apResource:plans/invalid plan.yml:
-                Line 6, Column 13: must be valid to one and only one schema, but 0 are valid
-                Line 6, Column 13: property 'wrongArtefact' is not defined in the schema and the schema does not allow additional properties
-                Line 4, Column 7: must be valid to one and only one schema, but 0 are valid
-                Line 4, Column 7: property 'testCase' is not defined in the schema and the schema does not allow additional properties""", e.getMessage());
+                Line 6, Column 13: property 'wrongArtefact' is not defined in the schema and the schema does not allow additional properties""", e.getMessage());
         }
     }
 }

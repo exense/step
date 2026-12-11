@@ -37,14 +37,7 @@ import step.plans.parser.yaml.model.YamlPlanVersions;
 import step.plans.parser.yaml.schema.YamlPlanValidationException;
 import step.repositories.parser.StepsParser;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Locale;
@@ -196,11 +189,7 @@ public class YamlPlanReaderTest {
             // TODO: SED-5000 we need to review if this more generic error message is a valid solution to SED-5028
             Assert.assertEquals("""
                 YAML Plan Validation Errors occurred:
-                Line 8, Column 11: property 'selectionAttributes' is not defined in the schema and the schema does not allow additional properties
-                Line 7, Column 9: must be valid to one and only one schema, but 0 are valid
-                Line 7, Column 9: property 'callPlan' is not defined in the schema and the schema does not allow additional properties
-                Line 5, Column 3: must be valid to one and only one schema, but 0 are valid
-                Line 5, Column 3: property 'testCase' is not defined in the schema and the schema does not allow additional properties""", exception.getMessage());
+                Line 8, Column 11: property 'selectionAttributes' is not defined in the schema and the schema does not allow additional properties""", exception.getMessage());
         }
     }
 
@@ -271,8 +260,6 @@ public class YamlPlanReaderTest {
                 Assert.assertEquals("""
                     YAML Plan Validation Errors occurred:
                     Line 3, Column 5: property 'name' is not defined in the schema and the schema does not allow additional properties
-                    Line 2, Column 3: must be valid to one and only one schema, but 0 are valid
-                    Line 2, Column 3: property 'sequence' is not defined in the schema and the schema does not allow additional properties
                     Line 1, Column 1: required property 'name' not found""", ex.getMessage());
                 log.info("OK - Validation exception caught", ex);
             }

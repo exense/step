@@ -45,20 +45,20 @@ public class YamlEditorPlanTypeTest {
         new CheckValidationErrors() {
             @Override
             protected void doAsserts(List<PlanCompilationError> errors) {
-                Assert.assertEquals(4, errors.size());
-                Assert.assertEquals("property 'wrongArtefact' is not defined in the schema and the schema does not allow additional properties", errors.get(1).getMessage());
-                Assert.assertEquals(7, ((YamlEditorPlanTypeCompiler.YamlEditorPlanCompilationError) errors.get(1)).getLine());
+                Assert.assertEquals(1, errors.size());
+                Assert.assertEquals("property 'wrongArtefact' is not defined in the schema and the schema does not allow additional properties", errors.get(0).getMessage());
+                Assert.assertEquals(7, ((YamlEditorPlanTypeCompiler.YamlEditorPlanCompilationError) errors.get(0)).getLine());
             }
         }.check("src/test/resources/step/plans/parser/yaml/invalid/test-invalid-plan-2.yml");
 
         new CheckValidationErrors() {
             @Override
             protected void doAsserts(List<PlanCompilationError> errors) {
-                Assert.assertEquals(4, errors.size());
+                Assert.assertEquals(2, errors.size());
                 Assert.assertEquals("property 'name' is not defined in the schema and the schema does not allow additional properties", errors.get(0).getMessage());
-                Assert.assertEquals("required property 'name' not found", errors.get(3).getMessage());
+                Assert.assertEquals("required property 'name' not found", errors.get(1).getMessage());
                 Assert.assertEquals(3, ((YamlEditorPlanTypeCompiler.YamlEditorPlanCompilationError) errors.get(0)).getLine());
-                Assert.assertEquals(1, ((YamlEditorPlanTypeCompiler.YamlEditorPlanCompilationError) errors.get(3)).getLine());
+                Assert.assertEquals(1, ((YamlEditorPlanTypeCompiler.YamlEditorPlanCompilationError) errors.get(1)).getLine());
             }
         }.check("src/test/resources/step/plans/parser/yaml/invalid/test-invalid-plan-1.yml");
     }

@@ -20,18 +20,18 @@ package step.artefacts.handlers;
 
 import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.networknt.schema.*;
 import com.networknt.schema.Error;
-import com.networknt.schema.InputFormat;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import com.networknt.schema.path.NodePath;
 import com.networknt.schema.path.PathType;
 import com.networknt.schema.serialization.DefaultNodeReader;
 import com.networknt.schema.utils.JsonNodes;
 import org.json.JSONException;
 
-import java.util.*;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -44,15 +44,21 @@ public class JsonSchemaValidator {
 
 
     public static Stream<Error> filterDuplicateErrors(List<Error> errors) {
-        AtomicReference<NodePath> previousPath = new AtomicReference<>(new NodePath(PathType.JSON_PATH));
-        AtomicReference<String> previousMessage = new AtomicReference<>("");
 
-        return errors.stream().sorted(Comparator.comparing(o  -> ((Error) o).getInstanceLocation().toString()).reversed()
-            .thenComparing(o -> ((Error) o).getMessage()))
+
+        AtomicReference<String> previousLeaf = new AtomicReference<>("");
+
+        return errors.stream().map(e -> Map.entry(getPropertyPath(e), e))
+            .sorted(Comparator.comparing(o -> ((Map.Entry<String, Error>) o).getKey()).reversed())
             .filter(e ->
-                !previousPath.getAndSet(e.getInstanceLocation()).equals(e.getInstanceLocation()) ||
-                !previousMessage.getAndSet(e.getMessage()).equals(e.getMessage())
-            );
+
+                !previousLeaf.getAndSet(e.getKey()).startsWith(e.getKey())
+            ).map(Map.Entry::getValue);
+    }
+
+    private static String getPropertyPath(Error o) {
+        if (o.getProperty() == null) return o.getInstanceLocation().toString();
+        return o.getInstanceLocation().append(o.getProperty()).toString();
     }
 
     public static void validate(String schemaJson, JsonNode nodeToValidate, JsonNode locationReferenceNode)
