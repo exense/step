@@ -18,6 +18,8 @@
  ******************************************************************************/
 package step.core.execution;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.PostConstruct;
@@ -37,6 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import step.controller.services.async.AsyncTaskStatus;
 import step.core.access.User;
+import step.core.accessors.DefaultJacksonMapperProvider;
 import step.core.artefacts.reports.ReportNode;
 import step.core.artefacts.reports.aggregated.AggregatedReport;
 import step.core.artefacts.reports.aggregated.AggregatedReportViewBuilder;
@@ -82,6 +85,8 @@ import java.util.stream.Stream;
 public class ExecutionServices extends AbstractStepAsyncServices {
 
     protected static final Logger logger = LoggerFactory.getLogger(ExecutionServices.class);
+
+    public static final String EXECUTION_CUSTOM_FIELD_DESCRIPTION = "description";
 
     protected ExecutionAccessor executionAccessor;
     private TableService tableService;
@@ -173,13 +178,57 @@ public class ExecutionServices extends AbstractStepAsyncServices {
         return new ExecutionOverview(execution, executionNoticeManager.resolve(execution));
     }
 
-    @Operation(description = "Stops the execution with the given execution id.")
+    @Operation(description = "Sets the description of the execution with the given execution id.")
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Path("/{id}/description")
+    @Secured(right = "execution-write")
+    public void setExecutionDescription(@PathParam("id") String id, String description) {
+        Execution execution = executionAccessor.get(id);
+        assertEntityIsEditableInContext(execution);
+        String decodedDescription = decodeJsonString(description);
+        ExecutionContext context = getExecutionRunnable(id);
+        if (context != null) {
+            // A running execution is updated through its ExecutionManager, which serializes all updates of it
+            context.getExecutionManager().updateExecution(e -> e.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, decodedDescription));
+        } else {
+            execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, decodedDescription);
+            executionAccessor.save(execution);
+        }
+    }
+
+    /**
+     * Jersey reads a String body as raw text, even for application/json. A JSON string literal such as
+     * {@code "line\ntest"} is decoded to its value. Any other body is kept as it is.
+     */
+    private static String decodeJsonString(String body) {
+        if (body == null) {
+            return null;
+        }
+        try {
+            JsonNode node = DefaultJacksonMapperProvider.getObjectMapper().readTree(body);
+            return node != null && node.isTextual() ? node.textValue() : body;
+        } catch (JsonProcessingException e) {
+            return body;
+        }
+    }
+
+    @Operation(description = "Stops the execution with the given execution id. The optional abort reason is appended to the execution description.")
     @GET
     @Path("/{id}/stop")
     @Secured(right = "plan-execute")
-    public Void abort(@PathParam("id") String executionID) {
+    public Void abort(@PathParam("id") String executionID, @QueryParam("abortReason") String abortReason) {
         ExecutionContext context = getExecutionRunnable(executionID);
         if (context != null) {
+            if (abortReason != null && !abortReason.isBlank()) {
+                context.getExecutionManager().updateExecution(execution -> {
+                    String existingDescription = execution.getCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, String.class);
+                    String newDescription = (existingDescription == null || existingDescription.isBlank())
+                        ? abortReason
+                        : existingDescription + "\n" + abortReason;
+                    execution.addCustomField(EXECUTION_CUSTOM_FIELD_DESCRIPTION, newDescription);
+                });
+            }
             ExecutionEngineRunner.abort(context);
         }
         return null;
@@ -513,10 +562,10 @@ public class ExecutionServices extends AbstractStepAsyncServices {
     @Path("/bulk/stop")
     @Consumes(MediaType.APPLICATION_JSON)
     @Secured(right = "plan-bulk-execute")
-    public AsyncTaskStatus<TableBulkOperationReport> stopExecutions(TableBulkOperationRequest request) {
+    public AsyncTaskStatus<TableBulkOperationReport> stopExecutions(TableBulkOperationRequest request, @QueryParam("abortReason") String abortReason) {
         Consumer<String> consumer = t -> {
             try {
-                abort(t);
+                abort(t, abortReason);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
