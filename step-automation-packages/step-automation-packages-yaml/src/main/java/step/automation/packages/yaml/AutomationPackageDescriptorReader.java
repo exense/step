@@ -190,9 +190,8 @@ public class AutomationPackageDescriptorReader {
             InjectableValues.Std injectableValues = new InjectableValues.Std();
             injections.forEach(injectableValues::addValue);
 
-            yamlObjectMapper.setInjectableValues(injectableValues);
-
-            T res = yamlObjectMapper.reader()
+            // the mapper is shared by concurrent reads: the values are given to the reader of this read only
+            T res = yamlObjectMapper.reader(injectableValues)
                 .withAttributes(injections)
                 .readValue(parser, targetClass);
 
@@ -380,6 +379,7 @@ public class AutomationPackageDescriptorReader {
         yamlFactory.disable(YAMLGenerator.Feature.USE_NATIVE_TYPE_ID);
         yamlFactory.enable(YAMLGenerator.Feature.INDENT_ARRAYS_WITH_INDICATOR);
         yamlFactory.disable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER);
+        yamlFactory.enable(YAMLGenerator.Feature.LITERAL_BLOCK_STYLE);
         return DefaultJacksonMapperProvider.getObjectMapper(yamlFactory);
     }
 
