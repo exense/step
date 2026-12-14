@@ -352,7 +352,8 @@ public class AutomationPackageManager {
             .map(automationPackageAccessor::get)
             .filter(Objects::nonNull)
             .filter(objectPredicate)
-            .toList();
+            // Not Stream.toList(): the REST services fail to serialize its immutable list
+            .collect(Collectors.toList());
     }
 
     /**
@@ -366,7 +367,7 @@ public class AutomationPackageManager {
         getAutomationPackageById(dependencyId, objectPredicate);
         return automationPackageAccessor.findConsumersOfDependency(dependencyId).stream()
             .filter(objectPredicate)
-            .toList();
+            .collect(Collectors.toList());
     }
 
     /**

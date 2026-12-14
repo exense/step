@@ -112,7 +112,7 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
         context.getEntityManager().registerImportHook(new AutomationPackageImportHook());
 
         Table<AutomationPackageTableRecord> table = new Table<>(extendedCollection, "automation-package-read", true)
-            .withTableFiltersFactory(AutomationPackageTableParameters::getTableFilter)
+            .withTableFiltersFactory(tableParameters -> AutomationPackageTableParameters.getTableFilter(tableParameters, packageAccessor))
             .withResultItemTransformer(new AutomationPackageTableTransformer(context.getResourceManager(), packageAccessor));
         context.get(TableRegistry.class).register(AutomationPackageEntity.entityName, table);
 

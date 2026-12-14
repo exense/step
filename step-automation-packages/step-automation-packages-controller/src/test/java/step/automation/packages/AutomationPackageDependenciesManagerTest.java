@@ -333,19 +333,38 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
         includingDependencies.setIncludeDependencies(true);
         assertEquals(Set.of(consumer, dependency), findInTable(includingDependencies));
 
-        // A dependency shows the number of automation packages declaring it
+        // Only the dependencies declared by the named automation package
+        publish(OTHER, dependencyPackage("other", "v1"));
+        ObjectId otherConsumer = deploy(consumerPackage("consumer2", OTHER));
+        ObjectId otherDependency = dependencyOf(automationPackageAccessor.get(otherConsumer), 0).getId();
+        AutomationPackageTableParameters dependenciesOfConsumer = new AutomationPackageTableParameters();
+        dependenciesOfConsumer.setAutomationPackageId(consumer.toHexString());
+        assertEquals(Set.of(consumer, otherConsumer, dependency), findInTable(dependenciesOfConsumer));
+        AutomationPackageTableParameters dependenciesOfOther = new AutomationPackageTableParameters();
+        dependenciesOfOther.setAutomationPackageId(otherConsumer.toHexString());
+        assertEquals(Set.of(consumer, otherConsumer, otherDependency), findInTable(dependenciesOfOther));
+        // An invalid id names no automation package
+        AutomationPackageTableParameters invalidId = new AutomationPackageTableParameters();
+        invalidId.setAutomationPackageId("invalid");
+        assertEquals(Set.of(consumer, otherConsumer), findInTable(invalidId));
+
+        // A dependency shows the names of the automation packages declaring it
         AutomationPackageTableTransformer transformer = new AutomationPackageTableTransformer(resourceManager, automationPackageAccessor);
         AutomationPackageTableRecord dependencyRecord = new AutomationPackageTableRecord();
         dependencyRecord.setId(dependency);
         dependencyRecord.setDependencyInfo(new AutomationPackageDependencyInfo(SHARED_V1, null));
-        assertEquals(Integer.valueOf(1), transformer.apply(dependencyRecord, null).getConsumerCount());
+        assertEquals(List.of("consumer1"), transformer.apply(dependencyRecord, null).getConsumerNames());
+        // A consumer shows the names of its dependencies
         AutomationPackageTableRecord consumerRecord = new AutomationPackageTableRecord();
         consumerRecord.setId(consumer);
-        assertNull(transformer.apply(consumerRecord, null).getConsumerCount());
+        consumerRecord.setAutomationPackageDependencyIds(List.of(dependency.toHexString()));
+        AutomationPackageTableRecord transformedConsumer = transformer.apply(consumerRecord, null);
+        assertNull(transformedConsumer.getConsumerNames());
+        assertEquals(List.of("shared"), transformedConsumer.getDependencyNames());
     }
 
     private Set<ObjectId> findInTable(AutomationPackageTableParameters tableParameters) {
-        return automationPackageAccessor.getCollectionDriver().find(AutomationPackageTableParameters.getTableFilter(tableParameters), null, null, null, 0)
+        return automationPackageAccessor.getCollectionDriver().find(AutomationPackageTableParameters.getTableFilter(tableParameters, automationPackageAccessor), null, null, null, 0)
             .map(AutomationPackage::getId).collect(Collectors.toSet());
     }
 

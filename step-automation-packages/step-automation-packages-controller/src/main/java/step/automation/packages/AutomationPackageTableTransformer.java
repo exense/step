@@ -22,11 +22,13 @@ package step.automation.packages;
 
 import step.attachments.FileResolver;
 import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.accessors.AbstractOrganizableObject;
 import step.framework.server.Session;
 import step.resources.ResourceManager;
 
 import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 
 public class AutomationPackageTableTransformer implements BiFunction<AutomationPackageTableRecord, Session<?>, AutomationPackageTableRecord> {
 
@@ -58,7 +60,15 @@ public class AutomationPackageTableTransformer implements BiFunction<AutomationP
         }
 
         if (automationPackage.isDependency()) {
-            automationPackage.setConsumerCount(automationPackageAccessor.findConsumersOfDependency(automationPackage.getId()).size());
+            automationPackage.setConsumerNames(automationPackageAccessor.findConsumersOfDependency(automationPackage.getId()).stream()
+                .map(consumer -> consumer.getAttribute(AbstractOrganizableObject.NAME))
+                .collect(Collectors.toList()));
+        } else if (!automationPackage.getAutomationPackageDependencyIds().isEmpty()) {
+            automationPackage.setDependencyNames(automationPackage.getAutomationPackageDependencyIds().stream()
+                .map(automationPackageAccessor::get)
+                .filter(Objects::nonNull)
+                .map(dependency -> dependency.getAttribute(AbstractOrganizableObject.NAME))
+                .collect(Collectors.toList()));
         }
 
         return automationPackage;

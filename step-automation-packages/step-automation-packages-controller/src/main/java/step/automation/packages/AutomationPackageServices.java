@@ -50,6 +50,7 @@ import org.glassfish.jersey.media.multipart.FormDataParam;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import step.attachments.FileResolver;
+import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.automation.packages.execution.AutomationPackageExecutor;
 import step.controller.services.async.AsyncTaskStatus;
 import step.core.access.User;
@@ -80,6 +81,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 @Path("/automation-packages")
 @Tag(name = "Automation packages")
@@ -685,12 +687,31 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
         }
     }
 
+    /**
+     * Removes the automation package dependencies from the targets of a bulk operation. They are managed through the
+     * automation packages declaring them.
+     */
+    private void excludeDependencies(TableBulkOperationRequest request) {
+        // Without table parameters, the table filter hides the automation package dependencies
+        request.setTableParameters(null);
+        if (request.getIds() != null) {
+            AutomationPackageAccessor automationPackageAccessor = automationPackageManager.getAutomationPackageAccessor();
+            request.setIds(request.getIds().stream()
+                .filter(id -> {
+                    AutomationPackage automationPackage = ObjectId.isValid(id) ? automationPackageAccessor.get(id) : null;
+                    return automationPackage == null || !automationPackage.isDependency();
+                })
+                .collect(Collectors.toList()));
+        }
+    }
+
     @POST
     @Path("/bulk/delete")
     @Consumes(MediaType.APPLICATION_JSON)
     @Secured(right = "automation-package-delete")
     public AsyncTaskStatus<TableBulkOperationReport> bulkDelete(TableBulkOperationRequest request) {
         Consumer<String> consumer = this::deleteSingleAutomationPackage;
+        excludeDependencies(request);
         return scheduleAsyncTaskWithinSessionContext(h ->
             tableService.performBulkOperation(AutomationPackageEntity.entityName, request, consumer, getSession()));
     }
@@ -823,6 +844,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     @Secured(right = "automation-package-write")
     public AsyncTaskStatus<TableBulkOperationReport> bulkRefresh(TableBulkOperationRequest request) {
         Consumer<String> consumer = this::refreshAutomationPackage;
+        excludeDependencies(request);
         return scheduleAsyncTaskWithinSessionContext(h ->
             tableService.performBulkOperation(AutomationPackageEntity.entityName, request, consumer, getSession()));
     }
