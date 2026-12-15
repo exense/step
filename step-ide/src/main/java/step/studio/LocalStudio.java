@@ -37,6 +37,7 @@ public class LocalStudio {
             // That's intentional, and the reason why they're called as early as possible.
             cfg.accept(configuration);
         }
+        StudioPorts.apply(configuration, model.isStudioUiBundled(), StudioPorts::findFreePort);
         var fileManagerDirectory = Files.createTempDirectory("step-studio-filemanager-");
         String configuredResourcesDirectory = configuration.getProperty("resources.dir");
         if (configuredResourcesDirectory == null || configuredResourcesDirectory.isBlank()) {

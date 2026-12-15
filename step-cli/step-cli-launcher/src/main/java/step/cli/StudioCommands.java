@@ -11,6 +11,7 @@ import step.core.Constants;
 import step.core.execution.model.ExecutionParameters;
 import step.studio.LocalStudio;
 import step.studio.LocalStudioModel;
+import step.studio.StudioPorts;
 import step.studio.api.LocalExecutionDelegate;
 import step.studio.api.LocalExecutionRequest;
 import step.studio.api.RemoteDefaults;
@@ -140,12 +141,12 @@ public class StudioCommands {
         private static int determineFrontendPort() {
             // If the app is bundled, it is served by the backend, otherwise by the (hardcoded) port of the dev server.
             LocalStudioModel model = LocalStudioModel.get();
-            String resourceName = "/" + model.getStudioResourcePath() + "/index.html";
-            boolean resourceExists = StudioCommands.class.getResource(resourceName) != null;
-            if (!resourceExists) {
-                logger.warn("Unable to find resource {} , assuming local development mode", resourceName);
+            if (model.isStudioUiBundled()) {
+                return model.getPort();
+            } else {
+                logger.warn("Unable to find the UI under {}, assuming local development mode", model.getStudioResourcePath());
+                return StudioPorts.DEVELOPMENT_FRONTEND_PORT;
             }
-            return resourceExists ? model.getPort() : 4201;
         }
 
         private int awaitTermination() {

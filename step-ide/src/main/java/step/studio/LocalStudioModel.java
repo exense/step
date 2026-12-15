@@ -93,6 +93,14 @@ public class LocalStudioModel implements ExecutionDiversion {
         this.studioResourcePath = Objects.requireNonNull(studioResourcePath, "studioResourcePath must not be null");
     }
 
+    /**
+     * @return whether the UI is bundled and served by the Studio backend. Otherwise, the Studio runs in development
+     * mode and the frontend development server serves the UI.
+     */
+    public boolean isStudioUiBundled() {
+        return LocalStudioModel.class.getResource("/" + studioResourcePath + "/index.html") != null;
+    }
+
     public static LocalStudioModel get() {
         return instance;
     }
