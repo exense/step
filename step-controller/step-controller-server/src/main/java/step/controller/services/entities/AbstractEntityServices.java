@@ -138,6 +138,10 @@ public abstract class AbstractEntityServices<T extends AbstractIdentifiableObjec
     @Consumes(MediaType.APPLICATION_JSON)
     @Secured(right = "{entity}-write")
     public T save(T entity) {
+        // The posted entity is checked by the ObjectHookInterceptor. A client could leave out its custom fields
+        if (entity.getId() != null) {
+            assertIsNotAutomationPackageDependencyEntity(accessor.get(entity.getId()));
+        }
         trackEntityIfApplicable(entity);
         entity = beforeSave(entity);
         T result = accessor.save(entity);

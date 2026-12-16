@@ -38,6 +38,7 @@ import org.glassfish.jersey.server.ExtendedUriInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import step.core.accessors.AbstractIdentifiableObject;
 import step.core.access.User;
 import step.core.collections.PojoFilter;
 import step.core.objectenricher.EnricheableObject;
@@ -76,6 +77,9 @@ public class ObjectHookInterceptor extends AbstractStepServices implements Reade
             EnricheableObject enricheableObject = (EnricheableObject) entity;
             Unfiltered annotation = extendendUriInfo.getMatchedResourceMethod().getInvocable().getHandlingMethod().getAnnotation(Unfiltered.class);
             if (annotation == null) {
+                if (entity instanceof AbstractIdentifiableObject identifiableObject) {
+                    AbstractStepServices.assertIsNotAutomationPackageDependencyEntity(identifiableObject);
+                }
                 Session<User> session = getSession();
                 Optional<ObjectAccessException> accessException = objectHookRegistry.isObjectEditableInContext(session, enricheableObject);
                 if (accessException.isPresent()) {

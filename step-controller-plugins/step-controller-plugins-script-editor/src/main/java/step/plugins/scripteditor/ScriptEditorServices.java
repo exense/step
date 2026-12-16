@@ -58,6 +58,7 @@ public class ScriptEditorServices extends AbstractStepServices {
     @POST
     @Path("/function/{functionid}/file")
     public void saveFunctionScript(@PathParam("functionid") String functionid, String content) throws IOException {
+        assertEntityIsEditableInContext(getContext().get(FunctionManager.class).getFunctionById(functionid));
         File scriptFile = getScriptFile(functionid);
         Files.write(Paths.get(scriptFile.toURI()), content.getBytes("UTF-8"));
     }

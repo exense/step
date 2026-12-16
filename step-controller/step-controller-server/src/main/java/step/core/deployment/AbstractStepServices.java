@@ -23,6 +23,7 @@ import jakarta.inject.Inject;
 
 import ch.exense.commons.app.Configuration;
 import org.apache.http.HttpStatus;
+import step.automation.packages.AutomationPackageEntity;
 import step.core.GlobalContext;
 import step.core.access.User;
 import step.core.accessors.AbstractIdentifiableObject;
@@ -169,6 +170,7 @@ public abstract class AbstractStepServices extends AbstractServices<User> {
      * @param entity the entity to be asserted
      */
     protected void assertEntityIsEditableInContext(AbstractIdentifiableObject entity) {
+        assertIsNotAutomationPackageDependencyEntity(entity);
         if (entity instanceof EnricheableObject enricheableObject) {
             Session<User> session = getSession();
             Optional<ObjectAccessException> optionalViolations = objectHookRegistry.isObjectEditableInContext(session, enricheableObject);
@@ -179,6 +181,20 @@ public abstract class AbstractStepServices extends AbstractServices<User> {
                     objectAccessException.getMessage(), objectAccessException.getViolations()
                 );
             }
+        }
+    }
+
+    /**
+     * The entities of an automation package dependency are managed through the automation packages declaring them.
+     * They are deployed and deleted by the automation package manager, which does not use the REST services.
+     *
+     * @param entity the entity to check, possibly {@code null}
+     */
+    public static void assertIsNotAutomationPackageDependencyEntity(AbstractIdentifiableObject entity) {
+        if (AutomationPackageEntity.isDependencyEntity(entity)) {
+            throw new ControllerServiceException(HttpStatus.SC_FORBIDDEN, ENTITY_ACCESS_DENIED,
+                "This entity belongs to an automation package dependency and is read-only. It is managed through the"
+                    + " automation packages declaring the dependency.");
         }
     }
 
