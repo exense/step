@@ -361,6 +361,10 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
         AutomationPackageTableRecord transformedConsumer = transformer.apply(consumerRecord, null);
         assertNull(transformedConsumer.getConsumerNames());
         assertEquals(List.of("shared"), transformedConsumer.getDependencyNames());
+        // A stored automation package, as an in-memory collection returns it, is turned into a table record
+        AutomationPackageTableRecord storedDependency = (AutomationPackageTableRecord) transformer.apply(automationPackageAccessor.get(dependency), null);
+        assertEquals("shared", storedDependency.getAttribute(AbstractOrganizableObject.NAME));
+        assertEquals(List.of("consumer1"), storedDependency.getConsumerNames());
     }
 
     private Set<ObjectId> findInTable(AutomationPackageTableParameters tableParameters) {

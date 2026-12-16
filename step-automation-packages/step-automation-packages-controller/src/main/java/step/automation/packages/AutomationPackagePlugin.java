@@ -46,6 +46,7 @@ import step.framework.server.tables.Table;
 import step.framework.server.tables.TableRegistry;
 import step.functions.accessor.FunctionAccessor;
 import step.functions.manager.FunctionManager;
+import step.functions.type.FunctionTypeRegistry;
 import step.functions.plugin.FunctionControllerPlugin;
 import step.repositories.ArtifactRepositoryConstants;
 import step.resources.ResourceManagerControllerPlugin;
@@ -102,8 +103,6 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
                     "this execution did not start from a plan of this automation package. Its keywords may fail without these parameters."));
         }
 
-        // for table services we use the extended AutomationPackage object containing more information about linked resources
-        Collection<AutomationPackageTableRecord> extendedCollection = context.getCollectionFactory().getCollection(AutomationPackageEntity.entityName, AutomationPackageTableRecord.class);
         Collection<AutomationPackage> collection = context.getCollectionFactory().getCollection(AutomationPackageEntity.entityName, AutomationPackage.class);
 
         packageAccessor = new AutomationPackageAccessorImpl(collection);
@@ -111,7 +110,8 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
         context.getEntityManager().register(new AutomationPackageEntity(packageAccessor));
         context.getEntityManager().registerImportHook(new AutomationPackageImportHook());
 
-        Table<AutomationPackageTableRecord> table = new Table<>(extendedCollection, "automation-package-read", true)
+        // The transformer turns the rows into AutomationPackageTableRecord, with more information e.g. about linked resources
+        Table<AutomationPackage> table = new Table<>(collection, "automation-package-read", true)
             .withTableFiltersFactory(tableParameters -> AutomationPackageTableParameters.getTableFilter(tableParameters, packageAccessor))
             .withResultItemTransformer(new AutomationPackageTableTransformer(context.getResourceManager(), packageAccessor));
         context.get(TableRegistry.class).register(AutomationPackageEntity.entityName, table);
@@ -182,19 +182,36 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
             // here we pass the step.automation.packages.AutomationPackageMavenConfig.ConfigProvider to resolve maven settings dynamically
             // when we upload (deploy) the automation package from artifactory (the maven configuration can be changed either
             // via Step Parameters or via Controller settings)
-            AutomationPackageManager packageManager = AutomationPackageManager.createMainAutomationPackageManager(
-                context.require(AutomationPackageAccessor.class),
-                context.require(FunctionManager.class),
-                context.require(FunctionAccessor.class),
-                context.getPlanAccessor(),
-                context.getResourceManager(),
-                context.require(AutomationPackageHookRegistry.class),
-                context.require(AutomationPackageReaderRegistry.class),
-                automationPackageLocks,
-                mavenConfigProvider,
-                maxVersionPerPackage,
-                context.get(ObjectHookRegistry.class)
-            );
+            AutomationPackageManager packageManager;
+            if (localFeaturesEnabled) {
+                // Step Studio: the plans, keywords and parameters of the controller are the ones of the edited
+                // automation package, saved to its files. The manager keeps the ones it deploys apart from them
+                packageManager = AutomationPackageManager.createStudioAutomationPackageManager(
+                    context.require(AutomationPackageAccessor.class),
+                    context.require(FunctionTypeRegistry.class),
+                    context.getResourceManager(),
+                    context.require(AutomationPackageHookRegistry.class),
+                    context.require(AutomationPackageReaderRegistry.class),
+                    automationPackageLocks,
+                    mavenConfigProvider,
+                    maxVersionPerPackage,
+                    context.get(ObjectHookRegistry.class)
+                );
+            } else {
+                packageManager = AutomationPackageManager.createMainAutomationPackageManager(
+                    context.require(AutomationPackageAccessor.class),
+                    context.require(FunctionManager.class),
+                    context.require(FunctionAccessor.class),
+                    context.getPlanAccessor(),
+                    context.getResourceManager(),
+                    context.require(AutomationPackageHookRegistry.class),
+                    context.require(AutomationPackageReaderRegistry.class),
+                    automationPackageLocks,
+                    mavenConfigProvider,
+                    maxVersionPerPackage,
+                    context.get(ObjectHookRegistry.class)
+                );
+            }
 
             File resourcesDir = new File(ResourceManagerControllerPlugin.getResourceDir(context.getConfiguration()));
             isolatedResourcesRoot = new File(resourcesDir, ISOLATED_RESOURCES_FOLDER);

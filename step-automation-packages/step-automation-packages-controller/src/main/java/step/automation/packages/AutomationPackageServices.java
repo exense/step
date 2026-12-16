@@ -821,6 +821,10 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     public RefreshResourceResult refreshAutomationPackage(@PathParam("id") String automationPackageId) {
         try {
             AutomationPackage automationPackage = getAutomationPackage(automationPackageId);
+            if (automationPackage.isDependency()) {
+                throw new ControllerServiceException(HttpStatus.SC_BAD_REQUEST, "The automation package (" + automationPackageId
+                    + ") is a dependency of other automation packages. It is managed through the automation packages declaring it.");
+            }
             assertEntityIsEditableInContext(automationPackage);
             if (automationPackage.getAutomationPackageResource() == null) {
                 throw new ControllerServiceException("The Automation Package (" + automationPackageId +

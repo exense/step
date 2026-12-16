@@ -112,7 +112,7 @@ class AutomationPackageDependencyManager {
      * does not stop the others. Used to show the dependencies of an automation package that is being edited.
      * <p>
      * No automation package stores their ids, so nothing protects them from {@link #deleteUnusedDependencies}. The
-     * caller is expected to use a manager of its own, discarded with them.
+     * caller deletes them with it once they are not needed anymore.
      *
      * @param declarations the dependencies to deploy
      * @param parameters   the deployment parameters of the automation package declaring them

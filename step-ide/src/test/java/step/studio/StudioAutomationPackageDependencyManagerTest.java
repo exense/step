@@ -19,7 +19,6 @@
 package step.studio;
 
 import ch.exense.commons.io.FileHelper;
-import org.bson.types.ObjectId;
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -27,6 +26,10 @@ import org.junit.rules.TemporaryFolder;
 import step.attachments.FileResolver;
 import step.automation.packages.AbstractAutomationPackageManagerTest;
 import step.automation.packages.AutomationPackageEntity;
+import step.automation.packages.AutomationPackageHookRegistry;
+import step.automation.packages.AutomationPackageManager;
+import step.automation.packages.AutomationPackageReaderRegistry;
+import step.automation.packages.AutomationPackageResourceProvider;
 import step.automation.packages.JavaAutomationPackageArchive;
 import step.automation.packages.JavaAutomationPackageReader;
 import step.automation.packages.yaml.AutomationPackageReadOnlyEntityException;
@@ -36,6 +39,7 @@ import step.core.collections.AutomationPackageCollectionFactory;
 import step.core.collections.Collection;
 import step.core.collections.Filters;
 import step.core.entities.EntityConstants;
+import step.core.objectenricher.ObjectHookRegistry;
 import step.core.plans.Plan;
 import step.functions.Function;
 import step.parameter.Parameter;
@@ -81,6 +85,17 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
 
     private StudioAutomationPackageDependencyManager dependencyManager;
 
+    /**
+     * The main manager of the Studio: the accessors of the base test stand for the collections of the open package
+     */
+    @Override
+    protected AutomationPackageManager createManager(AutomationPackageHookRegistry automationPackageHookRegistry,
+                                                     AutomationPackageReaderRegistry automationPackageReaderRegistry) {
+        return AutomationPackageManager.createStudioAutomationPackageManager(automationPackageAccessor, functionTypeRegistry,
+            resourceManager, automationPackageHookRegistry, automationPackageReaderRegistry, automationPackageLocks, null, -1,
+            new ObjectHookRegistry());
+    }
+
     @After
     public void undeployDependencies() {
         if (dependencyManager != null) {
@@ -91,7 +106,6 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
     @Test
     public void dependenciesAreDeployedAndShownReadOnly() throws Exception {
         manager.setLocalFileDependenciesAllowed(true);
-        manager.setIsolatedResourcesRoot(temporaryFolder.newFolder("isolated"));
         File directoryDependency = writeDependency("shared");
         File archiveDependency = new File(temporaryFolder.getRoot(), "other.zip");
         FileHelper.zip(writeDependency("other"), archiveDependency);
@@ -115,17 +129,21 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
             .<JavaAutomationPackageArchive>getReaderByType(JavaAutomationPackageArchive.TYPE);
         AutomationPackageYamlFragmentManager fragmentManager = reader.getAutomationPackageYamlFragmentManager(opened, resourceManager, false);
         AutomationPackageCollectionFactory collectionFactory = new AutomationPackageCollectionFactory(new Properties(), fragmentManager);
-        dependencyManager = new StudioAutomationPackageDependencyManager(() -> manager.createIsolated(new ObjectId(), new ObjectId().toHexString(),
-            functionTypeRegistry, functionAccessor));
+        dependencyManager = new StudioAutomationPackageDependencyManager(() -> manager);
 
         List<String> warnings = dependencyManager.deployDependencies(fragmentManager, collectionFactory);
 
-        // The missing dependency is reported, the other ones are deployed in the manager of the dependencies
+        // The missing dependency is reported, the other ones are deployed in the automation packages of the controller
         assertEquals(1, warnings.size());
         assertTrue(warnings.get(0), warnings.get(0).startsWith("The automation package dependency '" + yamlPath(missing) + "' cannot be deployed:"));
         assertTrue(warnings.get(0), warnings.get(0).contains("does not exist"));
         assertEquals(2, dependencyManager.getDependencyIds().size());
-        assertEquals(0, automationPackageAccessor.stream().count());
+        assertEquals(Set.copyOf(dependencyManager.getDependencyIds()),
+            automationPackageAccessor.stream().map(automationPackage -> automationPackage.getId().toHexString()).collect(Collectors.toSet()));
+        // The plans, keywords and parameters of the controller, i.e. of the open package, are not touched
+        assertEquals(0, planAccessor.stream().count());
+        assertEquals(0, functionAccessor.stream().count());
+        assertEquals(0, parameterAccessor.stream().count());
 
         // The collections of the open package show the entities of the dependencies, read-only and marked
         Collection<Plan> plans = collectionFactory.getCollection(EntityConstants.plans, Plan.class);
@@ -144,19 +162,23 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
         assertThrows(AutomationPackageReadOnlyEntityException.class, () -> plans.remove(Filters.id(sharedPlan.getId())));
         assertFalse(AutomationPackageYamlFragmentManager.isReadOnly(find(plans, "OpenedPlan")));
 
-        // The resources of a dependency are resolved in its own archive
+        // The resources of a dependency are resolved by the provider of the controller, in its own archive
+        AutomationPackageResourceProvider controllerProvider = new AutomationPackageResourceProvider(temporaryFolder.newFolder("cache"),
+            () -> automationPackageAccessor, archiveReference -> new FileResolver(resourceManager).resolve(archiveReference),
+            file -> manager.getAutomationPackageReaderRegistry().getReaderForFile(file).createAutomationPackageArchive(file, null, null));
         for (String name : List.of("shared", "other")) {
             GeneralScriptFunction script = (GeneralScriptFunction) find(functions, name + "Script");
             String reference = script.getScriptFile().get();
             String dependencyId = FileResolver.extractApId(reference);
-            assertTrue(dependencyManager.isDependency(dependencyId));
-            File file = dependencyManager.resolveResource(dependencyId, FileResolver.extractApRelativePath(reference));
+            assertTrue(dependencyManager.getDependencyIds().contains(dependencyId));
+            File file = controllerProvider.resolve(dependencyId, FileResolver.extractApRelativePath(reference));
             assertEquals(name, Files.readString(file.toPath()));
         }
 
-        // Undeploying discards the dependencies
+        // Undeploying deletes the dependencies
         dependencyManager.undeployDependencies();
         assertEquals(List.of(), dependencyManager.getDependencyIds());
+        assertEquals(0, automationPackageAccessor.stream().count());
     }
 
     @Test

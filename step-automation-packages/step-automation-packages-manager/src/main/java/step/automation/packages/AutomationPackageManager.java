@@ -294,6 +294,41 @@ public class AutomationPackageManager {
     }
 
     /**
+     * Creates the main automation package manager of Step Studio. Its plans, keywords and hook entities (e.g.
+     * parameters) are kept in memory, apart from the collections of the controller. In the Studio, these collections
+     * are the ones of the automation package being edited, saved to its files. The automation packages and their
+     * resources are the ones of the controller: its services and tables find the deployed automation packages, e.g.
+     * the dependencies of the edited automation package.
+     */
+    public static AutomationPackageManager createStudioAutomationPackageManager(AutomationPackageAccessor accessor,
+                                                                                FunctionTypeRegistry functionTypeRegistry,
+                                                                                ResourceManager resourceManager,
+                                                                                AutomationPackageHookRegistry hookRegistry,
+                                                                                AutomationPackageReaderRegistry automationPackageReaderRegistry,
+                                                                                AutomationPackageLocks locks,
+                                                                                AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider,
+                                                                                int maxParallelVersionsPerPackage, ObjectHookRegistry objectHookRegistry) {
+        Map<String, Object> extensions = new HashMap<>();
+        // The hook entities are kept in memory, like in an isolated manager
+        hookRegistry.onIsolatedAutomationPackageManagerCreate(extensions);
+        InMemoryFunctionAccessorImpl functionAccessor = new InMemoryFunctionAccessorImpl();
+        return new AutomationPackageManager(
+            AutomationPackageOperationMode.MAIN, accessor,
+            new FunctionManagerImpl(functionAccessor, functionTypeRegistry),
+            functionAccessor,
+            new InMemoryPlanAccessor(),
+            resourceManager,
+            extensions,
+            hookRegistry,
+            automationPackageReaderRegistry,
+            locks,
+            mavenConfigProvider,
+            maxParallelVersionsPerPackage,
+            objectHookRegistry
+        );
+    }
+
+    /**
      * Creates the automation package manager for isolated (not persisted) execution. Based on in-memory accessors
      * for plans and keywords.
      *
@@ -372,8 +407,8 @@ public class AutomationPackageManager {
 
     /**
      * Deploys automation package dependencies without the automation package declaring them, each on its own: a
-     * failing dependency does not stop the others. Step Studio uses it, with a manager of its own, to show the
-     * dependencies of the automation package being edited. No automation package stores their ids.
+     * failing dependency does not stop the others. Step Studio uses it to show the dependencies of the automation
+     * package being edited. No automation package stores their ids: {@link #deleteUnusedDependencies} deletes them.
      *
      * @param declarations the dependencies to deploy
      * @param parameters   the deployment parameters of the automation package declaring them
@@ -382,6 +417,16 @@ public class AutomationPackageManager {
     public List<AutomationPackageDependencyDeployment> deployDependencies(List<AutomationPackageDependencyDeclaration> declarations,
                                                                         AutomationPackageUpdateParameter parameters) {
         return dependencyManager.deployDependencies(declarations, parameters);
+    }
+
+    /**
+     * Deletes the given automation package dependencies that no automation package declares anymore. A dependency used
+     * by running executions is deleted once they are done.
+     *
+     * @param dependencyIds the ids (hex strings) of the automation package dependencies to check
+     */
+    public void deleteUnusedDependencies(Collection<String> dependencyIds) {
+        dependencyManager.deleteUnusedDependencies(dependencyIds);
     }
 
     /**
