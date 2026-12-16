@@ -38,6 +38,31 @@ public class AutomationPackageDependencyDeclarationTest {
     }
 
     @Test
+    public void parseMavenSnippet() {
+        String snippet = """
+            <dependency>
+                <groupId>ch.exense</groupId>
+                <artifactId>shared</artifactId>
+                <version>1.2.0</version>
+                <classifier>tests</classifier>
+                <type>zip</type>
+                <scope>test</scope>
+            </dependency>
+            """;
+        assertEquals(new MavenArtifactIdentifier("ch.exense", "shared", "1.2.0", "tests", "zip"), maven(snippet));
+        assertInvalid("<dependency><groupId>ch.exense</groupId>", "snippet");
+        assertInvalid("<dependency><groupId>ch.exense</groupId><artifactId>shared</artifactId></dependency>", "a version");
+    }
+
+    @Test
+    public void theDisplayReferenceIsTheShortForm() {
+        AutomationPackageDependencyDeclaration snippet = new AutomationPackageDependencyDeclaration(
+            "<dependency><groupId>ch.exense</groupId><artifactId>shared</artifactId><version>1.2.0</version></dependency>", null, null);
+        assertEquals("mvn:ch.exense:shared:1.2.0", snippet.displayReference());
+        assertEquals("C:\\aps\\shared.jar", new AutomationPackageDependencyDeclaration("C:\\aps\\shared.jar", null, null).displayReference());
+    }
+
+    @Test
     public void parseLocalPath() {
         assertEquals(new AutomationPackageDependencySource.LocalFile("../shared-keywords"),
             AutomationPackageDependencySource.parse("../shared-keywords"));

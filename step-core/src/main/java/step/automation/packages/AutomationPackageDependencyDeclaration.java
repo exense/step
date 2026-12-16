@@ -26,8 +26,10 @@ import java.util.Optional;
  * The sources are kept in the CLI short form, as written by the user. The constructor checks their syntax, so that
  * {@link #packageSource()} and {@link #librarySource()} cannot fail on a declaration that was created.
  *
- * @param packageReference the package, in the CLI short form (Maven coordinates or local path)
- * @param libraryReference the library, in the CLI short form, or {@code null} if the dependency has no library
+ * @param packageReference the package, in the CLI short form (Maven coordinates or local path) or as a Maven
+ *                         dependency snippet
+ * @param libraryReference the library, in the same forms as the package, or {@code null} if the dependency has no
+ *                         library
  * @param project          the name of the project to deploy the dependency in, or {@code null} for the project of
  *                         the declaring automation package
  */
@@ -41,6 +43,14 @@ public record AutomationPackageDependencyDeclaration(String packageReference, St
         if (project != null && project.isBlank()) {
             throw new IllegalArgumentException("The project of an automation package dependency must not be blank");
         }
+    }
+
+    /**
+     * @return the package as shown to the user: Maven coordinates in the short form, also when they are declared as
+     * a Maven dependency snippet, or the local path
+     */
+    public String displayReference() {
+        return packageSource().reference();
     }
 
     public AutomationPackageDependencySource packageSource() {
@@ -67,13 +77,13 @@ public record AutomationPackageDependencyDeclaration(String packageReference, St
         switch (source) {
             case AutomationPackageDependencySource.Maven maven -> {
                 if (maven.artifact().isSnapshot()) {
-                    throw new IllegalArgumentException("The " + role + " of the automation package dependency '" + packageReference
+                    throw new IllegalArgumentException("The " + role + " of the automation package dependency '" + displayReference()
                         + "' is a SNAPSHOT version. Only release versions are supported for dependencies");
                 }
             }
             case AutomationPackageDependencySource.LocalFile localFile -> {
                 if (!localFileAllowed) {
-                    throw new IllegalArgumentException("The " + role + " of the automation package dependency '" + packageReference
+                    throw new IllegalArgumentException("The " + role + " of the automation package dependency '" + displayReference()
                         + "' is a local path (" + localFile.path() + "). Local paths are only supported for local executions "
                         + "and in Step Studio. Use Maven coordinates instead");
                 }

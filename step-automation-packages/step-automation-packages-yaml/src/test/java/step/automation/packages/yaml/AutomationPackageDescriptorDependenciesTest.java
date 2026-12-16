@@ -64,6 +64,24 @@ public class AutomationPackageDescriptorDependenciesTest {
     }
 
     @Test
+    public void aMavenSnippetIsRead() throws Exception {
+        AutomationPackageDescriptorYaml descriptor = readDescriptor("""
+            version: 1.4.0
+            name: my-tests
+            dependencies:
+              - package: |
+                  <dependency>
+                      <groupId>ch.exense.examples</groupId>
+                      <artifactId>shared-keywords</artifactId>
+                      <version>1.2.0</version>
+                  </dependency>
+            """);
+
+        AutomationPackageDependencyDeclaration declaration = descriptor.getDependencies().get(0).toDeclaration();
+        assertEquals("mvn:ch.exense.examples:shared-keywords:1.2.0", declaration.displayReference());
+    }
+
+    @Test
     public void descriptorWithoutDependencies() throws Exception {
         AutomationPackageDescriptorYaml descriptor = readDescriptor("""
             version: 1.4.0

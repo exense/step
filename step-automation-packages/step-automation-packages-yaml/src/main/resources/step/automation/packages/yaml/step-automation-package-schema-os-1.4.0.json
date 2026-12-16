@@ -2980,12 +2980,12 @@
           "package": {
             "type": "string",
             "minLength": 1,
-            "description": "The automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or an absolute local path. Local paths are only supported for local executions and in Step Studio. A local path can be a file or a directory."
+            "description": "The automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]), a Maven dependency snippet as in a pom.xml (<dependency>...</dependency>), or an absolute local path. Local paths are only supported for local executions and in Step Studio. A local path can be a file or a directory."
           },
           "library": {
             "type": "string",
             "minLength": 1,
-            "description": "Optional - The library of the automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or an absolute local path. Local paths are only supported for local executions and in Step Studio. A local path must be a file."
+            "description": "Optional - The library of the automation package. Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]), a Maven dependency snippet as in a pom.xml (<dependency>...</dependency>), or an absolute local path. Local paths are only supported for local executions and in Step Studio. A local path must be a file."
           },
           "project": {
             "type": "string",

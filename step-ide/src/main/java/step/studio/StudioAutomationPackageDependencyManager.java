@@ -99,7 +99,7 @@ public class StudioAutomationPackageDependencyManager {
         List<AutomationPackageDependencyDeployment> deployments = manager.deployDependencies(declarations,
             new AutomationPackageUpdateParameterBuilder().forLocalExecution().build());
         for (AutomationPackageDependencyDeployment deployment : deployments) {
-            String packageReference = deployment.declaration().packageReference();
+            String packageReference = deployment.declaration().displayReference();
             if (deployment.isDeployed()) {
                 ObjectId id = deployment.automationPackageId();
                 deployedIds.add(id.toHexString());

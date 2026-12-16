@@ -18,7 +18,9 @@
  ******************************************************************************/
 package step.automation.packages;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import step.core.maven.MavenArtifactIdentifier;
+import step.core.maven.MavenArtifactIdentifierFromXmlParser;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,7 +39,13 @@ public sealed interface AutomationPackageDependencySource
     String MANAGED_LIBRARY_PREFIX = "managed:";
 
     /**
-     * @param value the source in the CLI short form
+     * @return the source as shown to the user: Maven coordinates in the short form, or the local path
+     */
+    String reference();
+
+    /**
+     * @param value the source in the CLI short form, or a Maven dependency snippet as in a pom.xml
+     *              ({@code <dependency><groupId>...</dependency>})
      * @return the parsed source
      * @throws IllegalArgumentException if the value is blank, a managed library or invalid Maven coordinates
      */
@@ -52,7 +60,29 @@ public sealed interface AutomationPackageDependencySource
         if (MavenArtifactIdentifier.isMvnIdentifierShortString(trimmed)) {
             return new Maven(MavenArtifactIdentifier.fromShortString(trimmed));
         }
+        if (trimmed.startsWith("<")) {
+            return new Maven(parseMavenSnippet(trimmed));
+        }
         return new LocalFile(trimmed);
+    }
+
+    private static MavenArtifactIdentifier parseMavenSnippet(String snippet) {
+        MavenArtifactIdentifier artifact;
+        try {
+            artifact = new MavenArtifactIdentifierFromXmlParser().parse(snippet);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("The Maven dependency snippet of an automation package dependency is invalid: "
+                + e.getOriginalMessage(), e);
+        }
+        if (isBlank(artifact.getGroupId()) || isBlank(artifact.getArtifactId()) || isBlank(artifact.getVersion())) {
+            throw new IllegalArgumentException("The Maven dependency snippet of an automation package dependency must"
+                + " contain a groupId, an artifactId and a version: " + snippet);
+        }
+        return artifact;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     /**
@@ -61,6 +91,11 @@ public sealed interface AutomationPackageDependencySource
     record Maven(MavenArtifactIdentifier artifact) implements AutomationPackageDependencySource {
         public Maven {
             Objects.requireNonNull(artifact, "artifact must not be null");
+        }
+
+        @Override
+        public String reference() {
+            return artifact.toShortString();
         }
     }
 
@@ -73,6 +108,11 @@ public sealed interface AutomationPackageDependencySource
             if (path.isBlank()) {
                 throw new IllegalArgumentException("path must not be blank");
             }
+        }
+
+        @Override
+        public String reference() {
+            return path;
         }
 
         /**

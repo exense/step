@@ -97,7 +97,7 @@ class AutomationPackageDependencyManager {
                 ObjectId dependencyId = resolveDependency(declaration, consumerParameters, resolvedDependencies);
                 if (!resolvedDependencies.dependencyIds.add(dependencyId.toHexString())) {
                     logger.warn("The automation package '{}' declares the dependency '{}' twice. The second declaration is ignored.",
-                        content.getName(), declaration.packageReference());
+                        content.getName(), declaration.displayReference());
                 }
             }
         } catch (RuntimeException e) {
@@ -139,7 +139,7 @@ class AutomationPackageDependencyManager {
 
     private ObjectId resolveDependency(AutomationPackageDependencyDeclaration declaration, AutomationPackageUpdateParameter consumerParameters,
                                        ResolvedDependencies resolvedDependencies) {
-        String description = "'" + declaration.packageReference() + "'";
+        String description = "'" + declaration.displayReference() + "'";
         try {
             declaration.validateForDeployment(manager.isLocalFileDependenciesAllowed());
             ResolvedSource packageSource = resolveSource(declaration.packageSource(), true);
