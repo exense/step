@@ -68,6 +68,7 @@ public class LocalStudioModel implements ExecutionDiversion {
     private CompletableFuture<Void> shutdownAwaitFuture;
     private String studioResourcePath = "dist/step-ide"; // must neither start, nor end, with a slash; Overridden in the EE variant.
     private int port = ControllerServer.DEFAULT_PORT; // the port of the Studio backend, set from its configuration by LocalStudio
+    private StudioUserState userState;
 
 
     public int getPort() {
@@ -83,6 +84,17 @@ public class LocalStudioModel implements ExecutionDiversion {
      */
     public StepConnectionInfo getLocalConnection() {
         return StepConnectionInfo.local(port);
+    }
+
+    /**
+     * @return the state kept for the user between runs, {@code null} before the Studio backend is created
+     */
+    public StudioUserState getUserState() {
+        return userState;
+    }
+
+    public void setUserState(StudioUserState userState) {
+        this.userState = Objects.requireNonNull(userState, "userState must not be null");
     }
 
     public String getStudioResourcePath() {
@@ -164,6 +176,9 @@ public class LocalStudioModel implements ExecutionDiversion {
         warnings.addAll(dependencyWarnings);
         this.currentAutomationPackageWarnings = List.copyOf(warnings);
         currentAutomationPackageWarnings.forEach(logger::warn);
+        if (userState != null) {
+            userState.addRecentAutomationPackage(currentAutomationPackageDirectory, getCurrentAutomationPackageName());
+        }
     }
 
     private Path findAutomationPackageDescriptorPath(Path apDirectory) {

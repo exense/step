@@ -37,7 +37,11 @@ public class LocalStudio {
             // That's intentional, and the reason why they're called as early as possible.
             cfg.accept(configuration);
         }
-        StudioPorts.apply(configuration, model.isStudioUiBundled(), StudioPorts::findFreePort);
+        StudioUserState userState = new StudioUserState(StudioUserState.resolveFile(configuration, System::getenv));
+        logger.info("Keeping the recently opened automation packages and the port of the Studio in {}", userState.getFile());
+        model.setUserState(userState);
+        StudioPorts.apply(configuration, model.isStudioUiBundled(), userState.getLastPort(), StudioPorts::isPortFree,
+            StudioPorts::findFreePort).ifPresent(userState::setLastPort);
         var fileManagerDirectory = Files.createTempDirectory("step-studio-filemanager-");
         String configuredResourcesDirectory = configuration.getProperty("resources.dir");
         if (configuredResourcesDirectory == null || configuredResourcesDirectory.isBlank()) {

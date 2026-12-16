@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.function.IntPredicate;
 import java.util.function.IntSupplier;
 
 /**
@@ -13,6 +15,12 @@ import java.util.function.IntSupplier;
  * Studios. The ports configured in studio.properties are kept.
  */
 public final class StudioPorts {
+
+    /**
+     * The port tried after the remembered one when the UI is bundled. A stable port keeps the origin of the UI, and
+     * with it the storage of the browser.
+     */
+    public static final int PREFERRED_BACKEND_PORT = 8080;
 
     /**
      * The port of the Studio backend when its UI is not bundled. The proxies of the frontend development server of
@@ -35,21 +43,41 @@ public final class StudioPorts {
     /**
      * Sets the ports the configuration does not set.
      * <ul>
-     *     <li>Backend: a free port if the UI is bundled, {@link #DEVELOPMENT_BACKEND_PORT} otherwise. It is chosen
-     *     before the start, because the plugins read {@code controller.url} while they start, before the port is
-     *     bound.</li>
+     *     <li>Backend: if the UI is bundled, the first free port among the remembered one and
+     *     {@link #PREFERRED_BACKEND_PORT}, otherwise a free port. In development mode,
+     *     {@link #DEVELOPMENT_BACKEND_PORT}. It is chosen before the start, because the plugins read
+     *     {@code controller.url} while they start, before the port is bound.</li>
      *     <li>{@code controller.url}: the local URL of the backend port.</li>
      *     <li>Grid: a port chosen by the system. The local agents read the port the grid actually listens on.</li>
      * </ul>
      *
-     * @param uiBundled whether the UI is served by the backend, see {@link LocalStudioModel#isStudioUiBundled()}
-     * @param freePort  gives a free port
+     * @param uiBundled      whether the UI is served by the backend, see {@link LocalStudioModel#isStudioUiBundled()}
+     * @param rememberedPort the port chosen at the last start, see {@link StudioUserState#getLastPort()}
+     * @param isPortFree     tells whether a port is free
+     * @param freePort       gives a free port
+     * @return the port chosen for a bundled UI, to remember it. Empty if the port is configured or in development mode
      */
-    public static void apply(Configuration configuration, boolean uiBundled, IntSupplier freePort) {
+    public static OptionalInt apply(Configuration configuration, boolean uiBundled, OptionalInt rememberedPort,
+                                    IntPredicate isPortFree, IntSupplier freePort) {
         Objects.requireNonNull(configuration, "configuration must not be null");
+        Objects.requireNonNull(rememberedPort, "rememberedPort must not be null");
+        Objects.requireNonNull(isPortFree, "isPortFree must not be null");
         Objects.requireNonNull(freePort, "freePort must not be null");
+        OptionalInt chosenPort = OptionalInt.empty();
         if (configuration.getProperty(PORT) == null) {
-            int port = uiBundled ? freePort.getAsInt() : DEVELOPMENT_BACKEND_PORT;
+            int port;
+            if (!uiBundled) {
+                port = DEVELOPMENT_BACKEND_PORT;
+            } else {
+                if (rememberedPort.isPresent() && isPortFree.test(rememberedPort.getAsInt())) {
+                    port = rememberedPort.getAsInt();
+                } else if (isPortFree.test(PREFERRED_BACKEND_PORT)) {
+                    port = PREFERRED_BACKEND_PORT;
+                } else {
+                    port = freePort.getAsInt();
+                }
+                chosenPort = OptionalInt.of(port);
+            }
             configuration.putProperty(PORT, Integer.toString(port));
         }
         if (configuration.getProperty(CONTROLLER_URL) == null) {
@@ -57,6 +85,18 @@ public final class StudioPorts {
         }
         if (configuration.getProperty(GRID_PORT) == null) {
             configuration.putProperty(GRID_PORT, "0");
+        }
+        return chosenPort;
+    }
+
+    /**
+     * @return whether the port is free at the time of the call
+     */
+    public static boolean isPortFree(int port) {
+        try (ServerSocket socket = new ServerSocket(port)) {
+            return true;
+        } catch (IOException e) {
+            return false;
         }
     }
 

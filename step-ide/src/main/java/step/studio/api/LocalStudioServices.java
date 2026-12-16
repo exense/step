@@ -17,10 +17,12 @@ import step.automation.packages.AutomationPackageUpgradeRequiredException;
 import step.core.deployment.AbstractStepServices;
 import step.core.deployment.ControllerServiceException;
 import step.studio.LocalStudioModel;
+import step.studio.StudioUserState;
 import step.studio.exceptions.FileExistsException;
 import step.studio.exceptions.InvalidRequestException;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Path("/local/studio")
 @Tag(name = "Studio")
@@ -134,6 +136,22 @@ public class LocalStudioServices extends AbstractStepServices {
             return null;
         }
         return new AutomationPackageDescriptor(dir.toString(), model().getCurrentAutomationPackageName(), model().getCurrentAutomationPackageWarnings());
+    }
+
+    /**
+     * @return the automation packages opened recently, the last one first
+     */
+    @GET
+    @Path("ap/recent")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<AutomationPackageDescriptor> getRecentAPs() {
+        StudioUserState userState = model().getUserState();
+        if (userState == null) {
+            return List.of();
+        }
+        return userState.getRecentAutomationPackages().stream()
+            .map(recent -> new AutomationPackageDescriptor(recent.directory(), recent.name(), List.of()))
+            .collect(Collectors.toList());
     }
 
     @POST
