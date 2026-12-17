@@ -61,6 +61,7 @@ public class LocalStudioModel implements ExecutionDiversion {
     private ResourceManagerImpl resourceManager;
     private StudioDelegator delegator;
     private Path currentAutomationPackageDirectory;
+    private AutomationPackageYamlFragmentManager currentFragmentManager;
     private volatile List<String> currentAutomationPackageWarnings = List.of();
     private volatile StudioAutomationPackageDependencyManager dependencyManager;
     private FileResolver fileResolver;
@@ -171,6 +172,7 @@ public class LocalStudioModel implements ExecutionDiversion {
             : dependencyManager.deployDependencies(fragmentManager, automationPackageCollectionFactory);
         CurrentlyOpenedAutomationPackageCollectionFactory.getInstance().setCurrentFactory(automationPackageCollectionFactory);
         this.currentAutomationPackageDirectory = apDir.toAbsolutePath().normalize();
+        this.currentFragmentManager = fragmentManager;
         this.fileResolver.setUnprefixedRoot(apDir);
         List<String> warnings = new ArrayList<>(AutomationPackageProjectInspector.inspect(apDir));
         warnings.addAll(dependencyWarnings);
@@ -295,6 +297,7 @@ public class LocalStudioModel implements ExecutionDiversion {
     public void closeCurrentAutomationPackage() {
         CurrentlyOpenedAutomationPackageCollectionFactory.getInstance().setCurrentFactory(null);
         this.currentAutomationPackageDirectory = null;
+        this.currentFragmentManager = null;
         this.currentAutomationPackageWarnings = List.of();
         if (dependencyManager != null) {
             dependencyManager.undeployDependencies();
@@ -354,6 +357,57 @@ public class LocalStudioModel implements ExecutionDiversion {
         String executionId = executionIdFuture.join();
         logger.info("Launched executionId: {}", executionId);
         return executionId;
+    }
+
+    /**
+     * @return the dependencies declared by the open package, in declaration order, with the result of their deployment
+     */
+    public List<StudioDependency> getCurrentAutomationPackageDependencies() {
+        requireCurrentAutomationPackageDirectory();
+        return (dependencyManager == null) ? List.of() : dependencyManager.getDependencies();
+    }
+
+    /**
+     * Adds a dependency to the descriptor of the open package, and reloads the package to deploy its dependencies.
+     *
+     * @param libraryReference the library, {@code null} or blank for none
+     * @param project          the target project, {@code null} or blank for the project of the package
+     * @throws IllegalArgumentException if a source is invalid
+     */
+    public synchronized void addDependency(String packageReference, String libraryReference, String project) throws Exception {
+        requireCurrentFragmentManager().addDependency(packageReference, libraryReference, project);
+        reloadCurrentAutomationPackage();
+    }
+
+    /**
+     * Replaces a dependency of the descriptor of the open package, and reloads the package to deploy its dependencies.
+     *
+     * @param index the position of the dependency, see {@link StudioDependency#index()}
+     * @throws IllegalArgumentException if the index or a source is invalid
+     */
+    public synchronized void replaceDependency(int index, String packageReference, String libraryReference, String project) throws Exception {
+        requireCurrentFragmentManager().replaceDependency(index, packageReference, libraryReference, project);
+        reloadCurrentAutomationPackage();
+    }
+
+    /**
+     * Removes a dependency from the descriptor of the open package, and reloads the package to deploy its dependencies.
+     *
+     * @param index the position of the dependency, see {@link StudioDependency#index()}
+     * @throws IllegalArgumentException if the index is invalid
+     */
+    public synchronized void removeDependency(int index) throws Exception {
+        requireCurrentFragmentManager().removeDependency(index);
+        reloadCurrentAutomationPackage();
+    }
+
+    private AutomationPackageYamlFragmentManager requireCurrentFragmentManager() {
+        requireCurrentAutomationPackageDirectory();
+        return Objects.requireNonNull(currentFragmentManager, "No fragment manager for the open automation package");
+    }
+
+    private void reloadCurrentAutomationPackage() throws Exception {
+        useAutomationPackageDirectory(requireCurrentAutomationPackageDirectory(), false);
     }
 
     public Path requireCurrentAutomationPackageDirectory() {

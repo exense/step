@@ -29,6 +29,7 @@ import step.automation.packages.mappers.interfaces.YamlToBusinessObjectMapping;
 import step.automation.packages.yaml.model.AutomationPackageDescriptorYaml;
 import step.automation.packages.yaml.model.AutomationPackageFragmentYaml;
 import step.automation.packages.yaml.model.AutomationPackageFragmentYamlImpl;
+import step.automation.packages.yaml.model.YamlAutomationPackageDependency;
 import step.core.Version;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.plans.Plan;
@@ -260,6 +261,79 @@ public class AutomationPackageYamlFragmentManager {
         }
         AutomationPackageFragmentYaml fragment = fragmentMap.get(object);
         removeFragmentEntity(fragment, fragment.getListForYamlObject(mapper.getCollectionName()), object);
+    }
+
+    /**
+     * @return the dependencies declared by the descriptor, in declaration order. Empty if it declares none
+     */
+    public synchronized List<YamlAutomationPackageDependency> getDependencies() {
+        return List.copyOf(descriptor().getDependencies());
+    }
+
+    /**
+     * Adds a dependency after the ones declared by the descriptor, and writes the descriptor.
+     *
+     * @param libraryReference the library, {@code null} or blank for none
+     * @param project          the target project, {@code null} or blank for the project of the automation package
+     * @throws IllegalArgumentException if a source is invalid, see {@link YamlAutomationPackageDependency#toDeclaration()}
+     */
+    public synchronized void addDependency(String packageReference, String libraryReference, String project) {
+        descriptor().getDependencies().add(newDependency(packageReference, libraryReference, project));
+        descriptorYaml.writeToDisk();
+    }
+
+    /**
+     * Replaces a dependency declared by the descriptor, and writes the descriptor.
+     *
+     * @param index the position of the dependency, see {@link #getDependencies()}
+     * @throws IllegalArgumentException if the index or a source is invalid
+     */
+    public synchronized void replaceDependency(int index, String packageReference, String libraryReference, String project) {
+        PatchableYamlList<YamlAutomationPackageDependency> dependencies = descriptor().getDependencies();
+        YamlAutomationPackageDependency oldDependency = dependencyAt(dependencies, index);
+        dependencies.replaceItem(oldDependency, newDependency(packageReference, libraryReference, project));
+        descriptorYaml.writeToDisk();
+    }
+
+    /**
+     * Removes a dependency declared by the descriptor, and writes the descriptor.
+     *
+     * @param index the position of the dependency, see {@link #getDependencies()}
+     * @throws IllegalArgumentException if the index is invalid
+     */
+    public synchronized void removeDependency(int index) {
+        PatchableYamlList<YamlAutomationPackageDependency> dependencies = descriptor().getDependencies();
+        dependencies.remove(dependencyAt(dependencies, index));
+        descriptorYaml.writeToDisk();
+    }
+
+    private AutomationPackageDescriptorYaml descriptor() {
+        if (descriptorYaml instanceof AutomationPackageDescriptorYaml descriptor) {
+            return descriptor;
+        } else {
+            throw new AutomationPackageUpdateException(descriptorYaml.getFragmentPath() + " is not the descriptor of an automation package");
+        }
+    }
+
+    private static YamlAutomationPackageDependency dependencyAt(List<YamlAutomationPackageDependency> dependencies, int index) {
+        if (index < 0 || index >= dependencies.size()) {
+            throw new IllegalArgumentException("The automation package declares no dependency at position " + index);
+        }
+        return dependencies.get(index);
+    }
+
+    private YamlAutomationPackageDependency newDependency(String packageReference, String libraryReference, String project) {
+        YamlAutomationPackageDependency dependency = new YamlAutomationPackageDependency(descriptorYaml.getPatchingContext());
+        dependency.setPackageReference(trimToNull(packageReference));
+        dependency.setLibraryReference(trimToNull(libraryReference));
+        dependency.setProject(trimToNull(project));
+        // Checks the sources before anything is written
+        dependency.toDeclaration();
+        return dependency;
+    }
+
+    private static String trimToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     private <T extends PatchableYamlModel> void addFragmentEntity(AutomationPackageFragmentYaml fragment, PatchableYamlList<T> entityList, T newEntity) {

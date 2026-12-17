@@ -34,6 +34,7 @@ import step.automation.packages.JavaAutomationPackageArchive;
 import step.automation.packages.JavaAutomationPackageReader;
 import step.automation.packages.yaml.AutomationPackageReadOnlyEntityException;
 import step.automation.packages.yaml.AutomationPackageYamlFragmentManager;
+import step.automation.packages.yaml.model.YamlAutomationPackageDependency;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.collections.AutomationPackageCollectionFactory;
 import step.core.collections.Collection;
@@ -54,6 +55,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -145,6 +147,16 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
         assertEquals(0, functionAccessor.stream().count());
         assertEquals(0, parameterAccessor.stream().count());
 
+        // Each declaration has its status, in declaration order
+        List<StudioDependency> statuses = dependencyManager.getDependencies();
+        assertEquals(List.of(0, 1, 2), statuses.stream().map(StudioDependency::index).toList());
+        assertEquals("shared", statuses.get(0).name());
+        assertEquals(dependencyManager.getDependencyIds().get(0), statuses.get(0).automationPackageId());
+        assertNull(statuses.get(0).error());
+        assertEquals("other", statuses.get(1).name());
+        assertNull(statuses.get(2).automationPackageId());
+        assertTrue(statuses.get(2).error(), statuses.get(2).error().contains("does not exist"));
+
         // The collections of the open package show the entities of the dependencies, read-only and marked
         Collection<Plan> plans = collectionFactory.getCollection(EntityConstants.plans, Plan.class);
         Collection<Function> functions = collectionFactory.getCollection(EntityConstants.functions, Function.class);
@@ -182,6 +194,145 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
     }
 
     @Test
+    public void theDependenciesOfTheDescriptorCanBeChanged() throws Exception {
+        File opened = writePackage("opened", """
+            version: 1.4.0
+            name: opened
+            # A comment kept when the dependencies change
+            plans:
+              - name: OpenedPlan
+                root:
+                  testCase:
+                    children:
+                      - echo:
+                          text: "opened"
+            """);
+        AutomationPackageYamlFragmentManager fragmentManager = fragmentManager(opened);
+
+        fragmentManager.addDependency("mvn:ch.exense.test:shared:1.0.0", null, null);
+        fragmentManager.addDependency(" mvn:ch.exense.test:other:1.0.0 ", "mvn:ch.exense.test:other-lib:1.0.0", "Common");
+        fragmentManager.replaceDependency(0, "mvn:ch.exense.test:shared:2.0.0", "", " ");
+        assertThrows(IllegalArgumentException.class, () -> fragmentManager.addDependency("managed:lib", null, null));
+        assertThrows(IllegalArgumentException.class, () -> fragmentManager.removeDependency(2));
+
+        // Read again from the file
+        List<YamlAutomationPackageDependency> dependencies = fragmentManager(opened).getDependencies();
+        assertEquals(2, dependencies.size());
+        assertEquals("mvn:ch.exense.test:shared:2.0.0", dependencies.get(0).getPackageReference());
+        assertNull(dependencies.get(0).getLibraryReference());
+        assertNull(dependencies.get(0).getProject());
+        assertEquals("mvn:ch.exense.test:other:1.0.0", dependencies.get(1).getPackageReference());
+        assertEquals("mvn:ch.exense.test:other-lib:1.0.0", dependencies.get(1).getLibraryReference());
+        assertEquals("Common", dependencies.get(1).getProject());
+        String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
+        assertTrue(descriptor, descriptor.contains("# A comment kept when the dependencies change"));
+        assertTrue(descriptor, descriptor.contains("OpenedPlan"));
+
+        AutomationPackageYamlFragmentManager reloaded = fragmentManager(opened);
+        reloaded.removeDependency(0);
+        assertEquals(List.of("mvn:ch.exense.test:other:1.0.0"), fragmentManager(opened).getDependencies().stream()
+            .map(YamlAutomationPackageDependency::getPackageReference).toList());
+    }
+
+    @Test
+    public void aDependencyWrittenAsAMavenSnippetBlockIsRemovedEntirely() throws Exception {
+        File opened = writePackage("opened", """
+            version: 1.4.0
+            name: opened
+            dependencies:
+              - package: |
+                  <dependency>
+                    <groupId>ch.exense.test</groupId>
+                    <artifactId>shared</artifactId>
+                    <version>1.0.0</version>
+                  </dependency>
+              - package: mvn:ch.exense.test:other:1.0.0
+            plans:
+              - name: OpenedPlan
+                root:
+                  testCase:
+                    children:
+                      - echo:
+                          text: "opened"
+            """);
+
+        fragmentManager(opened).removeDependency(0);
+        String afterFirstRemoval = Files.readString(new File(opened, "automation-package.yaml").toPath());
+        fragmentManager(opened).removeDependency(0);
+        String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
+
+        assertFalse(afterFirstRemoval, afterFirstRemoval.contains("<dependency>"));
+        assertFalse(descriptor, descriptor.contains("<dependency>"));
+        assertEquals(List.of(), fragmentManager(opened).getDependencies());
+        assertTrue(descriptor, descriptor.contains("OpenedPlan"));
+    }
+
+    @Test
+    public void aDependencyFollowingAMavenSnippetBlockIsRemovedWithoutTouchingTheBlock() throws Exception {
+        File opened = writePackage("opened", """
+            version: 1.4.0
+            name: opened
+            dependencies:
+              - package: |
+                  <dependency>
+                    <groupId>ch.exense.test</groupId>
+                    <artifactId>shared</artifactId>
+                    <version>1.0.0</version>
+                  </dependency>
+              - package: mvn:ch.exense.test:other:1.0.0
+              - package: mvn:ch.exense.test:third:1.0.0
+            """);
+
+        fragmentManager(opened).removeDependency(1);
+        String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
+
+        assertFalse(descriptor, descriptor.contains("other"));
+        assertTrue(descriptor, descriptor.contains("</dependency>"));
+        assertTrue(descriptor, descriptor.contains("third"));
+        assertEquals(2, fragmentManager(opened).getDependencies().size());
+    }
+
+    @Test
+    public void theLastDependencyAtTheEndOfTheFileIsRemovedEntirely() throws Exception {
+        File opened = writePackage("opened", """
+            version: "1.4.0"
+            name: opened
+            dependencies:
+              - package: mvn:ch.exense.test:shared:1.0.0
+                project: Common
+            """);
+
+        fragmentManager(opened).removeDependency(0);
+        String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
+
+        assertFalse(descriptor, descriptor.contains("shared"));
+        assertFalse(descriptor, descriptor.contains("Common"));
+        assertEquals(List.of(), fragmentManager(opened).getDependencies());
+    }
+
+    @Test
+    public void theLastDependencyWrittenAsAMavenSnippetBlockIsRemovedEntirely() throws Exception {
+        File opened = writePackage("opened", """
+            version: "1.4.0"
+            name: opened
+            dependencies:
+              - package: |
+                  <dependency>
+                    <groupId>ch.exense.test</groupId>
+                    <artifactId>shared</artifactId>
+                    <version>1.0.0</version>
+                    <type>zip</type>
+                  </dependency>
+            """);
+
+        fragmentManager(opened).removeDependency(0);
+        String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
+
+        assertFalse(descriptor, descriptor.contains("<dependency>"));
+        assertEquals(List.of(), fragmentManager(opened).getDependencies());
+    }
+
+    @Test
     public void packageWithoutDependencies() throws Exception {
         File opened = writePackage("opened", "version: 1.4.0\nname: opened\n");
         JavaAutomationPackageReader reader = (JavaAutomationPackageReader) manager.getAutomationPackageReaderRegistry()
@@ -193,6 +344,12 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
 
         assertEquals(List.of(), dependencyManager.deployDependencies(fragmentManager, new AutomationPackageCollectionFactory(new Properties(), fragmentManager)));
         assertEquals(List.of(), dependencyManager.getDependencyIds());
+    }
+
+    private AutomationPackageYamlFragmentManager fragmentManager(File directory) throws Exception {
+        JavaAutomationPackageReader reader = (JavaAutomationPackageReader) manager.getAutomationPackageReaderRegistry()
+            .<JavaAutomationPackageArchive>getReaderByType(JavaAutomationPackageArchive.TYPE);
+        return reader.getAutomationPackageYamlFragmentManager(directory, resourceManager, false);
     }
 
     private File writeDependency(String name) throws IOException {

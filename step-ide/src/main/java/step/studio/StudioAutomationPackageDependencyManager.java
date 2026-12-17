@@ -21,13 +21,14 @@ package step.studio;
 import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import step.automation.packages.AutomationPackage;
 import step.automation.packages.AutomationPackageDependencyDeclaration;
 import step.automation.packages.AutomationPackageDependencyDeployment;
 import step.automation.packages.AutomationPackageManager;
 import step.automation.packages.AutomationPackageUpdateParameterBuilder;
 import step.automation.packages.yaml.AutomationPackageYamlFragmentManager;
-import step.automation.packages.yaml.model.AutomationPackageDescriptorYaml;
 import step.automation.packages.yaml.model.YamlAutomationPackageDependency;
+import step.core.accessors.AbstractOrganizableObject;
 import step.core.collections.AutomationPackageCollectionFactory;
 import step.core.entities.EntityConstants;
 import step.core.plans.Plan;
@@ -56,7 +57,7 @@ public class StudioAutomationPackageDependencyManager {
     private static final Logger logger = LoggerFactory.getLogger(StudioAutomationPackageDependencyManager.class);
 
     private final Supplier<AutomationPackageManager> mainManager;
-    private List<String> dependencyIds = List.of();
+    private List<StudioDependency> dependencies = List.of();
 
     /**
      * @param mainManager gives the main automation package manager of the Studio, which is created after this class
@@ -78,61 +79,75 @@ public class StudioAutomationPackageDependencyManager {
         Objects.requireNonNull(fragmentManager, "fragmentManager must not be null");
         Objects.requireNonNull(collectionFactory, "collectionFactory must not be null");
         undeployDependencies();
-        List<String> warnings = new ArrayList<>();
-        List<AutomationPackageDependencyDeclaration> declarations = readDeclarations(fragmentManager, warnings);
-        if (declarations.isEmpty()) {
-            return warnings;
+        List<YamlAutomationPackageDependency> declared = fragmentManager.getDependencies();
+        List<StudioDependency> results = new ArrayList<>();
+        for (int index = 0; index < declared.size(); index++) {
+            results.add(deployDependency(index, declared.get(index), collectionFactory));
         }
+        dependencies = List.copyOf(results);
+        return dependencies.stream()
+            .filter(dependency -> dependency.error() != null)
+            .map(dependency -> warning(dependency.displayReference(), dependency.error()))
+            .toList();
+    }
 
-        AutomationPackageManager manager = mainManager.get();
-        List<String> deployedIds = new ArrayList<>();
-        List<AutomationPackageDependencyDeployment> deployments = manager.deployDependencies(declarations,
-            new AutomationPackageUpdateParameterBuilder().forLocalExecution().build());
-        for (AutomationPackageDependencyDeployment deployment : deployments) {
-            String packageReference = deployment.declaration().displayReference();
-            if (deployment.isDeployed()) {
-                ObjectId id = deployment.automationPackageId();
-                deployedIds.add(id.toHexString());
-                addEntities(manager, collectionFactory, id, "From dependency " + packageReference);
-            } else {
-                warnings.add(warning(packageReference, deployment.error()));
-            }
-        }
-        dependencyIds = List.copyOf(deployedIds);
-        return warnings;
+    /**
+     * @return the dependencies declared by the open package, in declaration order, with the result of their deployment
+     */
+    public synchronized List<StudioDependency> getDependencies() {
+        return dependencies;
     }
 
     /**
      * @return the ids (hex strings) of the deployed dependencies, in declaration order
      */
     public synchronized List<String> getDependencyIds() {
-        return dependencyIds;
+        return dependencies.stream().map(StudioDependency::automationPackageId).filter(Objects::nonNull).toList();
     }
 
     /**
      * Deletes the dependencies of the open package. Nothing happens if none are deployed
      */
     public synchronized void undeployDependencies() {
-        List<String> deployedIds = dependencyIds;
-        dependencyIds = List.of();
+        List<String> deployedIds = getDependencyIds();
+        dependencies = List.of();
         if (!deployedIds.isEmpty()) {
             // No automation package declares them: the main manager deletes them as unused
             mainManager.get().deleteUnusedDependencies(deployedIds);
         }
     }
 
-    private List<AutomationPackageDependencyDeclaration> readDeclarations(AutomationPackageYamlFragmentManager fragmentManager, List<String> warnings) {
-        List<AutomationPackageDependencyDeclaration> declarations = new ArrayList<>();
-        if (fragmentManager.descriptorYaml instanceof AutomationPackageDescriptorYaml descriptor) {
-            for (YamlAutomationPackageDependency yamlDependency : descriptor.getDependencies()) {
-                try {
-                    declarations.add(yamlDependency.toDeclaration());
-                } catch (IllegalArgumentException e) {
-                    warnings.add(warning(yamlDependency.getPackageReference(), e.getMessage()));
-                }
-            }
+    /**
+     * Deploys one dependency, on its own: a failing dependency does not stop the others
+     *
+     * @return the declaration with the result of its deployment
+     */
+    private StudioDependency deployDependency(int index, YamlAutomationPackageDependency yamlDependency,
+                                              AutomationPackageCollectionFactory collectionFactory) {
+        AutomationPackageDependencyDeclaration declaration;
+        try {
+            declaration = yamlDependency.toDeclaration();
+        } catch (IllegalArgumentException e) {
+            return status(index, yamlDependency, yamlDependency.getPackageReference(), null, e.getMessage());
         }
-        return declarations;
+        AutomationPackageManager manager = mainManager.get();
+        AutomationPackageDependencyDeployment deployment = manager.deployDependencies(List.of(declaration),
+            new AutomationPackageUpdateParameterBuilder().forLocalExecution().build()).getFirst();
+        String displayReference = declaration.displayReference();
+        if (deployment.isDeployed()) {
+            ObjectId id = deployment.automationPackageId();
+            addEntities(manager, collectionFactory, id, "From dependency " + displayReference);
+            return status(index, yamlDependency, displayReference, manager.getAutomationPackageAccessor().get(id), null);
+        } else {
+            return status(index, yamlDependency, displayReference, null, deployment.error());
+        }
+    }
+
+    private static StudioDependency status(int index, YamlAutomationPackageDependency yamlDependency, String displayReference,
+                                           AutomationPackage deployed, String error) {
+        return new StudioDependency(index, yamlDependency.getPackageReference(), yamlDependency.getLibraryReference(),
+            yamlDependency.getProject(), displayReference, deployed == null ? null : deployed.getId().toHexString(),
+            deployed == null ? null : deployed.getAttribute(AbstractOrganizableObject.NAME), error);
     }
 
     private static void addEntities(AutomationPackageManager manager, AutomationPackageCollectionFactory collectionFactory,

@@ -34,6 +34,8 @@ public class PatchingParserDelegate extends JsonParserDelegate {
 
     private JsonLocation lastDistinctLocation;
 
+    private boolean lastTokenWasMultiLineScalar;
+
     protected final PatchingContext patchingContext;
 
     public PatchingParserDelegate(JsonParser d, PatchingContext context) {
@@ -46,11 +48,31 @@ public class PatchingParserDelegate extends JsonParserDelegate {
     public JsonToken nextToken() throws IOException {
         JsonLocation preLocation = currentLocation();
         JsonToken token = super.nextToken();
-        if (!preLocation.equals(currentLocation())) {
-            lastDistinctLocation = preLocation;
+        JsonLocation location = currentLocation();
+        if (token != null && token.isScalarValue() && location.getLineNr() > currentTokenLocation().getLineNr()) {
+            lastDistinctLocation = endOfMultiLineScalar(location);
+            lastTokenWasMultiLineScalar = true;
+        } else {
+            // The location after a multi-line scalar can be the start of the next line, which holds no content of it
+            if (!preLocation.equals(location) && !lastTokenWasMultiLineScalar) {
+                lastDistinctLocation = preLocation;
+            }
+            lastTokenWasMultiLineScalar = false;
         }
-        locationForToken.put(token, currentLocation());
+        locationForToken.put(token, location);
         return token;
+    }
+
+    /**
+     * Returns the location of the last line of a scalar spanning several lines, such as a block scalar ("package: |").
+     * The parser places the end of a block scalar at the start of the line that follows its content.
+     */
+    private static JsonLocation endOfMultiLineScalar(JsonLocation location) {
+        if (location.getColumnNr() > 1) {
+            return location;
+        }
+        return new JsonLocation(location.contentReference(), location.getByteOffset(), location.getCharOffset(),
+            location.getLineNr() - 1, -1);
     }
 
     protected JsonLocation getLastLocationForToken(JsonToken token) {
