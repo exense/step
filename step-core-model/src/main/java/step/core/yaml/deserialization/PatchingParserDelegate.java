@@ -25,16 +25,13 @@ import com.fasterxml.jackson.core.util.JsonParserDelegate;
 import step.core.yaml.PatchingContext;
 
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 
 public class PatchingParserDelegate extends JsonParserDelegate {
 
-    private final Map<JsonToken, JsonLocation> locationForToken = new HashMap<>();
+    public record TokenLocationPair(JsonToken token, JsonLocation location, JsonLocation tokenLocation, TokenLocationPair previous) {
+    }
 
-    private JsonLocation lastDistinctLocation;
-
-    private boolean lastTokenWasMultiLineScalar;
+    private TokenLocationPair tokenLocationPair = null;
 
     protected final PatchingContext patchingContext;
 
@@ -46,41 +43,16 @@ public class PatchingParserDelegate extends JsonParserDelegate {
 
     @Override
     public JsonToken nextToken() throws IOException {
-        JsonLocation preLocation = currentLocation();
-        JsonToken token = super.nextToken();
-        JsonLocation location = currentLocation();
-        if (token != null && token.isScalarValue() && location.getLineNr() > currentTokenLocation().getLineNr()) {
-            lastDistinctLocation = endOfMultiLineScalar(location);
-            lastTokenWasMultiLineScalar = true;
-        } else {
-            // The location after a multi-line scalar can be the start of the next line, which holds no content of it
-            if (!preLocation.equals(location) && !lastTokenWasMultiLineScalar) {
-                lastDistinctLocation = preLocation;
-            }
-            lastTokenWasMultiLineScalar = false;
+        if (tokenLocationPair == null) {
+            tokenLocationPair = new TokenLocationPair(currentToken(), currentLocation(), currentTokenLocation(), null);
         }
-        locationForToken.put(token, location);
+        JsonToken token = super.nextToken();
+        tokenLocationPair = new TokenLocationPair(currentToken(), currentLocation(), currentTokenLocation(), tokenLocationPair);
         return token;
     }
 
-    /**
-     * Returns the location of the last line of a scalar spanning several lines, such as a block scalar ("package: |").
-     * The parser places the end of a block scalar at the start of the line that follows its content.
-     */
-    private static JsonLocation endOfMultiLineScalar(JsonLocation location) {
-        if (location.getColumnNr() > 1) {
-            return location;
-        }
-        return new JsonLocation(location.contentReference(), location.getByteOffset(), location.getCharOffset(),
-            location.getLineNr() - 1, -1);
-    }
-
-    protected JsonLocation getLastLocationForToken(JsonToken token) {
-        return locationForToken.get(token);
-    }
-
-    public JsonLocation getLastDistinctLocation() {
-        return lastDistinctLocation;
+    public TokenLocationPair getTokenLocationPair() {
+        return tokenLocationPair;
     }
 
     public PatchingContext getPatchingContext() {
