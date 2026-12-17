@@ -324,12 +324,22 @@ public class AutomationPackageYamlFragmentManager {
 
     private YamlAutomationPackageDependency newDependency(String packageReference, String libraryReference, String project) {
         YamlAutomationPackageDependency dependency = new YamlAutomationPackageDependency(descriptorYaml.getPatchingContext());
-        dependency.setPackageReference(trimToNull(packageReference));
-        dependency.setLibraryReference(trimToNull(libraryReference));
+        dependency.setPackageReference(toReference(packageReference));
+        dependency.setLibraryReference(toReference(libraryReference));
         dependency.setProject(trimToNull(project));
         // Checks the sources before anything is written
         dependency.toDeclaration();
         return dependency;
+    }
+
+    /**
+     * Returns the trimmed reference with Unix line endings, {@code null} if it is blank. A Maven snippet pasted on
+     * Windows has Windows line endings. They make no difference to the XML, but a YAML block cannot hold them, so the
+     * snippet would be written as a quoted string.
+     */
+    private static String toReference(String value) {
+        String reference = trimToNull(value);
+        return reference == null ? null : reference.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     private static String trimToNull(String value) {

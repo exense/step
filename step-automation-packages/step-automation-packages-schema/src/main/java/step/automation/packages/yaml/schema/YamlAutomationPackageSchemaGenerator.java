@@ -148,7 +148,8 @@ public class YamlAutomationPackageSchemaGenerator {
     }
 
     private JsonObjectBuilder createDependenciesProperty() {
-        String sourceFormat = "Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]) or an absolute local path. "
+        String sourceFormat = "Maven coordinates (mvn:groupId:artifactId:version[:classifier[:type]]), "
+            + "a Maven dependency snippet as in a pom.xml (<dependency>...</dependency>), or an absolute local path. "
             + "Local paths are only supported for local executions and in Step Studio.";
         JsonObjectBuilder dependencyProperties = jsonProvider.createObjectBuilder()
             .add(YamlAutomationPackageDependency.PACKAGE_FIELD_NAME, jsonProvider.createObjectBuilder()

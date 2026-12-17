@@ -235,6 +235,23 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
     }
 
     @Test
+    public void aMavenSnippetWithWindowsLineEndingsIsWrittenAsABlock() throws Exception {
+        File opened = writePackage("opened", """
+            version: 1.4.0
+            name: opened
+            """);
+        String snippet = "<dependency>\r\n  <groupId>ch.exense.test</groupId>\r\n  <artifactId>shared</artifactId>\r\n"
+            + "  <version>1.0.0</version>\r\n</dependency>";
+
+        fragmentManager(opened).addDependency(snippet, null, null);
+        String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
+
+        assertFalse(descriptor, descriptor.contains("\r"));
+        assertTrue(descriptor, descriptor.contains("package: |"));
+        assertEquals(snippet.replace("\r\n", "\n"), fragmentManager(opened).getDependencies().getFirst().getPackageReference());
+    }
+
+    @Test
     public void aDependencyWrittenAsAMavenSnippetBlockIsRemovedEntirely() throws Exception {
         File opened = writePackage("opened", """
             version: 1.4.0
