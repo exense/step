@@ -55,7 +55,12 @@ public class AutomationPackageDirectoryArchiver {
         }
         File tempDirectory = Files.createTempDirectory("ap-archive").toFile();
         File archive = new File(tempDirectory, directory.getName() + ARCHIVE_EXTENSION);
-        FileHelper.zip(directory, archive, fileFilter);
+        try {
+            FileHelper.zip(directory, archive, fileFilter);
+        } catch (IOException | RuntimeException e) {
+            FileHelper.deleteFolder(tempDirectory);
+            throw e;
+        }
         return archive;
     }
 }

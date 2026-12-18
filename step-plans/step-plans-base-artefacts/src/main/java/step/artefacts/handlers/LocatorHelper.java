@@ -38,7 +38,8 @@ public class LocatorHelper {
             }
             // The entities of an AP dependency are only selected if the current AP declares it
             if (AutomationPackageEntity.isDependencyEntity(entity)) {
-                if (dependencyApIds.contains(entityApId)) {
+                // Immutable lists reject a null id
+                if (entityApId != null && dependencyApIds.contains(entityApId)) {
                     entitiesFromDependencies.add(entity);
                 }
                 continue;

@@ -100,7 +100,8 @@ class AutomationPackageDependencyManager {
                         content.getName(), declaration.displayReference());
                 }
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // An error too: the caller only gets the dependencies to roll back once they are all resolved
             resolvedDependencies.rollback();
             throw e;
         }
@@ -132,6 +133,9 @@ class AutomationPackageDependencyManager {
             } catch (RuntimeException e) {
                 resolvedDependencies.rollback();
                 deployments.add(new AutomationPackageDependencyDeployment(declaration, null, e.getMessage()));
+            } catch (Error e) {
+                resolvedDependencies.rollback();
+                throw e;
             }
         }
         return deployments;
