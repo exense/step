@@ -1,6 +1,7 @@
 package step.studio;
 
 import ch.exense.commons.app.Configuration;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -15,13 +16,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.function.Function;
 
 /**
- * The state the Studio keeps for the user between runs: the automation packages opened recently and the port of the
- * last start. It is kept in a file rather than in the browser, whose storage depends on the port of the Studio. The
- * file is read at each request, so that several Studios share it.
+ * The state the Studio keeps for the user between runs: the automation packages opened recently and the ports of the
+ * previous starts. It is kept in a file rather than in the browser, whose storage depends on the port of the Studio.
+ * The file is read at each request, so that several Studios share it.
  */
 public class StudioUserState {
 
@@ -35,6 +35,10 @@ public class StudioUserState {
     public static final String STATE_FILE_PROPERTY = "studio.state.file";
 
     static final int MAX_RECENT_AUTOMATION_PACKAGES = 10;
+    /**
+     * The number of ports remembered: one per Studio running at the same time
+     */
+    static final int MAX_PORTS = 5;
 
     private static final Logger logger = LoggerFactory.getLogger(StudioUserState.class);
 
@@ -53,9 +57,12 @@ public class StudioUserState {
     /**
      * The content of the state file.
      *
-     * @param lastPort the port the Studio backend chose at its last start, {@code null} if none was saved
+     * @param ports    the ports the Studio backend chose at its previous starts, in the order they were first used.
+     *                 {@code null} if none was saved
+     * @param lastPort the single port saved by older versions, only read when there is no {@code ports}
      */
-    record State(List<RecentAutomationPackage> recentAutomationPackages, Integer lastPort) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record State(List<RecentAutomationPackage> recentAutomationPackages, List<Integer> ports, Integer lastPort) {
     }
 
     public StudioUserState(Path file) {
@@ -94,20 +101,26 @@ public class StudioUserState {
     }
 
     /**
-     * @return the port the Studio backend chose at its last start, if it was saved
+     * @return the ports the Studio backend chose at its previous starts, in the order they were first used. Empty if
+     * none was saved
      */
-    public OptionalInt getLastPort() {
-        Integer lastPort = readState().lastPort();
-        return lastPort == null ? OptionalInt.empty() : OptionalInt.of(lastPort);
+    public List<Integer> getPorts() {
+        return readState().ports();
     }
 
     /**
-     * Saves the port the Studio backend chose, to try it first at the next start. If the file cannot be written, a
-     * warning is logged and the Studio goes on without it.
+     * Adds the port the Studio backend chose after the remembered ones, to try it again at the next starts. A port
+     * already remembered keeps its place. Once {@link #MAX_PORTS} ports are remembered, no other one is added. If the
+     * file cannot be written, a warning is logged and the Studio goes on without it.
      */
-    public void setLastPort(int port) {
+    public void rememberPort(int port) {
         State state = readState();
-        writeOrWarn(new State(state.recentAutomationPackages(), port), "The port of the Studio is not saved.");
+        if (state.ports().contains(port) || state.ports().size() >= MAX_PORTS) {
+            return;
+        }
+        List<Integer> ports = new ArrayList<>(state.ports());
+        ports.add(port);
+        writeOrWarn(new State(state.recentAutomationPackages(), ports, null), "The port of the Studio is not saved.");
     }
 
     /**
@@ -137,11 +150,12 @@ public class StudioUserState {
         if (recent.size() > MAX_RECENT_AUTOMATION_PACKAGES) {
             recent = recent.subList(0, MAX_RECENT_AUTOMATION_PACKAGES);
         }
-        writeOrWarn(new State(recent, state.lastPort()), "The recently opened automation packages are not saved.");
+        writeOrWarn(new State(recent, state.ports(), null), "The recently opened automation packages are not saved.");
     }
 
     /**
-     * @return the content of the file. Empty if the file is missing or cannot be read
+     * @return the content of the file, with the single port of older versions as the first port. Empty if the file is
+     * missing or cannot be read
      */
     private State readState() {
         if (Files.isRegularFile(file)) {
@@ -149,12 +163,18 @@ public class StudioUserState {
                 State state = mapper.readValue(file.toFile(), State.class);
                 List<RecentAutomationPackage> recent = state.recentAutomationPackages() == null ? List.of()
                     : List.copyOf(state.recentAutomationPackages());
-                return new State(recent, state.lastPort());
+                List<Integer> ports;
+                if (state.ports() != null) {
+                    ports = state.ports().stream().filter(Objects::nonNull).toList();
+                } else {
+                    ports = state.lastPort() == null ? List.of() : List.of(state.lastPort());
+                }
+                return new State(recent, ports, null);
             } catch (IOException e) {
                 logger.warn("Unable to read the Studio state file {}. It is ignored.", file, e);
             }
         }
-        return new State(List.of(), null);
+        return new State(List.of(), List.of(), null);
     }
 
     private void writeOrWarn(State state, String consequence) {

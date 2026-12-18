@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -67,19 +66,43 @@ public class StudioUserStateTest {
     }
 
     @Test
-    public void theLastPortAndTheRecentAutomationPackagesKeepEachOther() throws IOException {
+    public void thePortsAndTheRecentAutomationPackagesKeepEachOther() throws IOException {
         Path workspace = temporaryFolder.newFolder("workspace").toPath();
         StudioUserState state = new StudioUserState(workspace.resolve("state.json"));
-        assertEquals(OptionalInt.empty(), state.getLastPort());
+        assertEquals(List.of(), state.getPorts());
 
         state.addRecentAutomationPackage(workspace.resolve("ap"), "AP");
-        state.setLastPort(12345);
+        state.rememberPort(12345);
         state.addRecentAutomationPackage(workspace.resolve("other"), "Other");
 
-        assertEquals(OptionalInt.of(12345), state.getLastPort());
+        assertEquals(List.of(12345), state.getPorts());
         assertEquals(List.of("Other", "AP"), state.getRecentAutomationPackages().stream()
             .map(StudioUserState.RecentAutomationPackage::name)
             .collect(Collectors.toList()));
+    }
+
+    @Test
+    public void thePortsKeepTheOrderTheyWereFirstUsedIn() throws IOException {
+        StudioUserState state = new StudioUserState(temporaryFolder.newFolder("workspace").toPath().resolve("state.json"));
+
+        state.rememberPort(8080);
+        state.rememberPort(12345);
+        state.rememberPort(8080);
+        IntStream.range(0, StudioUserState.MAX_PORTS).forEach(i -> state.rememberPort(20000 + i));
+
+        assertEquals(List.of(8080, 12345, 20000, 20001, 20002), state.getPorts());
+    }
+
+    @Test
+    public void theSinglePortOfAnOlderVersionIsTheFirstPort() throws IOException {
+        Path file = Files.writeString(temporaryFolder.newFolder("workspace").toPath().resolve("state.json"),
+            "{\"recentAutomationPackages\": [], \"lastPort\": 12345}");
+        StudioUserState state = new StudioUserState(file);
+
+        state.rememberPort(8080);
+
+        assertEquals(List.of(12345, 8080), state.getPorts());
+        assertTrue(Files.readString(file), !Files.readString(file).contains("lastPort"));
     }
 
     @Test

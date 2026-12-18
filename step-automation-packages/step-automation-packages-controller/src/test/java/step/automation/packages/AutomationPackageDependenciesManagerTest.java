@@ -25,6 +25,8 @@ import org.junit.After;
 import org.junit.Test;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.maven.MavenArtifactIdentifier;
+import step.core.collections.inmemory.InMemoryCollectionFactory;
+import step.core.collections.Filters;
 import step.core.objectenricher.ObjectHookRegistry;
 import step.core.objectenricher.ObjectPredicate;
 import step.core.objectenricher.WriteAccessValidator;
@@ -41,6 +43,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Properties;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -365,10 +368,13 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
         AutomationPackageTableRecord transformedConsumer = transformer.apply(consumerRecord, null);
         assertNull(transformedConsumer.getConsumerNames());
         assertEquals(List.of("shared"), transformedConsumer.getDependencyNames());
-        // A stored automation package, as an in-memory collection returns it, is turned into a table record
-        AutomationPackageTableRecord storedDependency = (AutomationPackageTableRecord) transformer.apply(automationPackageAccessor.get(dependency), null);
-        assertEquals("shared", storedDependency.getAttribute(AbstractOrganizableObject.NAME));
-        assertEquals(List.of("consumer1"), storedDependency.getConsumerNames());
+        // The table reads the automation packages as table records, also from an in-memory collection (Step Studio)
+        InMemoryCollectionFactory inMemoryCollectionFactory = new InMemoryCollectionFactory(new Properties());
+        inMemoryCollectionFactory.getCollection(AutomationPackageEntity.entityName, AutomationPackage.class).save(automationPackageAccessor.get(dependency));
+        AutomationPackageTableRecord storedDependency = inMemoryCollectionFactory
+            .getCollection(AutomationPackageEntity.entityName, AutomationPackageTableRecord.class)
+            .find(Filters.empty(), null, null, null, 0).findFirst().orElseThrow();
+        assertEquals(List.of("consumer1"), transformer.apply(storedDependency, null).getConsumerNames());
     }
 
     private Set<ObjectId> findInTable(AutomationPackageTableParameters tableParameters) {

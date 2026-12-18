@@ -38,10 +38,10 @@ public class LocalStudio {
             cfg.accept(configuration);
         }
         StudioUserState userState = new StudioUserState(StudioUserState.resolveFile(configuration, System::getenv));
-        logger.info("Keeping the recently opened automation packages and the port of the Studio in {}", userState.getFile());
+        logger.info("Keeping the recently opened automation packages and the ports of the Studio in {}", userState.getFile());
         model.setUserState(userState);
-        StudioPorts.apply(configuration, model.isStudioUiBundled(), userState.getLastPort(), StudioPorts::isPortFree,
-            StudioPorts::findFreePort).ifPresent(userState::setLastPort);
+        StudioPorts.apply(configuration, model.isStudioUiBundled(), userState.getPorts(), StudioPorts::isPortFree,
+            StudioPorts::findFreePort).ifPresent(userState::rememberPort);
         var fileManagerDirectory = Files.createTempDirectory("step-studio-filemanager-");
         String configuredResourcesDirectory = configuration.getProperty("resources.dir");
         if (configuredResourcesDirectory == null || configuredResourcesDirectory.isBlank()) {

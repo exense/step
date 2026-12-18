@@ -23,7 +23,6 @@ package step.automation.packages;
 import step.attachments.FileResolver;
 import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.core.accessors.AbstractOrganizableObject;
-import step.core.accessors.DefaultJacksonMapperProvider;
 import step.framework.server.Session;
 import step.resources.ResourceManager;
 
@@ -32,11 +31,9 @@ import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 /**
- * Turns the automation packages of the table into {@link AutomationPackageTableRecord}, with the information shown by
- * the table. The rows are read as {@link AutomationPackage}: an in-memory collection, e.g. in Step Studio, returns the
- * stored objects whatever the class it is asked for.
+ * Adds the information shown by the automation package table to its rows.
  */
-public class AutomationPackageTableTransformer implements BiFunction<AutomationPackage, Session<?>, AutomationPackage> {
+public class AutomationPackageTableTransformer implements BiFunction<AutomationPackageTableRecord, Session<?>, AutomationPackageTableRecord> {
 
     private final ResourceManager resourceManager;
     private final FileResolver fileResolver;
@@ -49,12 +46,10 @@ public class AutomationPackageTableTransformer implements BiFunction<AutomationP
     }
 
     @Override
-    public AutomationPackageTableRecord apply(AutomationPackage row, Session<?> session) {
-        if (row == null) {
+    public AutomationPackageTableRecord apply(AutomationPackageTableRecord automationPackage, Session<?> session) {
+        if (automationPackage == null) {
             return null;
         }
-        AutomationPackageTableRecord automationPackage = (row instanceof AutomationPackageTableRecord tableRecord) ? tableRecord
-            : DefaultJacksonMapperProvider.getObjectMapper().convertValue(row, AutomationPackageTableRecord.class);
 
         // extend the original object with information about linked resources
         if (FileResolver.isResource(automationPackage.getAutomationPackageResource())) {
