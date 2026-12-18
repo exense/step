@@ -97,6 +97,9 @@ class StudioRemoteDelegate {
         if (request.executeKeywordsOnController() != null) {
             command.executeKeywordsOnController = request.executeKeywordsOnController();
         }
+        if (request.dependenciesProjectName() != null) {
+            command.dependenciesProjectName = request.dependenciesProjectName();
+        }
         command.apFile = apPath.toAbsolutePath().toString();
         return command;
     }
@@ -156,7 +159,8 @@ class StudioRemoteDelegate {
                 deploy.plansAttributes,
                 deploy.keywordsAttributes,
                 deploy.tokenSelectionCriteria,
-                deploy.executeKeywordsOnController),
+                deploy.executeKeywordsOnController,
+                deploy.dependenciesProjectName),
             new RemoteExecutionRequest(
                 connectionOf(execute),
                 execute.library,

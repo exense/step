@@ -30,18 +30,13 @@ import java.util.Optional;
  *                         dependency snippet
  * @param libraryReference the library, in the same forms as the package, or {@code null} if the dependency has no
  *                         library
- * @param project          the name of the project to deploy the dependency in, or {@code null} for the project of
- *                         the declaring automation package
  */
-public record AutomationPackageDependencyDeclaration(String packageReference, String libraryReference, String project) {
+public record AutomationPackageDependencyDeclaration(String packageReference, String libraryReference) {
 
     public AutomationPackageDependencyDeclaration {
         AutomationPackageDependencySource.parse(packageReference);
         if (libraryReference != null) {
             AutomationPackageDependencySource.parse(libraryReference);
-        }
-        if (project != null && project.isBlank()) {
-            throw new IllegalArgumentException("The project of an automation package dependency must not be blank");
         }
     }
 

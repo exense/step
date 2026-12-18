@@ -65,6 +65,10 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
      */
     private List<String> automationPackageDependencyIds = new ArrayList<>();
     /**
+     * the name of the project to deploy the dependencies of this package in, {@code null} for the project of this package
+     */
+    private String dependenciesProjectName;
+    /**
      * set only if this package is deployed for the dependencies of other automation packages
      */
     private AutomationPackageDependencyInfo dependencyInfo;
@@ -162,6 +166,18 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
 
     public void setAutomationPackageResource(String automationPackageResource) {
         this.automationPackageResource = automationPackageResource;
+    }
+
+    /**
+     * @return the name of the project the dependencies of this package are deployed in, {@code null} for the project
+     * of this package. It is a deployment parameter, so that the descriptor of the package stays portable
+     */
+    public String getDependenciesProjectName() {
+        return dependenciesProjectName;
+    }
+
+    public void setDependenciesProjectName(String dependenciesProjectName) {
+        this.dependenciesProjectName = dependenciesProjectName;
     }
 
     /**

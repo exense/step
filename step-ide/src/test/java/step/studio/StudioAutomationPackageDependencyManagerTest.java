@@ -209,10 +209,10 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
             """);
         AutomationPackageYamlFragmentManager fragmentManager = fragmentManager(opened);
 
-        fragmentManager.addDependency("mvn:ch.exense.test:shared:1.0.0", null, null);
-        fragmentManager.addDependency(" mvn:ch.exense.test:other:1.0.0 ", "mvn:ch.exense.test:other-lib:1.0.0", "Common");
-        fragmentManager.replaceDependency(0, "mvn:ch.exense.test:shared:2.0.0", "", " ");
-        assertThrows(IllegalArgumentException.class, () -> fragmentManager.addDependency("managed:lib", null, null));
+        fragmentManager.addDependency("mvn:ch.exense.test:shared:1.0.0", null);
+        fragmentManager.addDependency(" mvn:ch.exense.test:other:1.0.0 ", "mvn:ch.exense.test:other-lib:1.0.0");
+        fragmentManager.replaceDependency(0, "mvn:ch.exense.test:shared:2.0.0", " ");
+        assertThrows(IllegalArgumentException.class, () -> fragmentManager.addDependency("managed:lib", null));
         assertThrows(IllegalArgumentException.class, () -> fragmentManager.removeDependency(2));
 
         // Read again from the file
@@ -220,10 +220,8 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
         assertEquals(2, dependencies.size());
         assertEquals("mvn:ch.exense.test:shared:2.0.0", dependencies.get(0).getPackageReference());
         assertNull(dependencies.get(0).getLibraryReference());
-        assertNull(dependencies.get(0).getProject());
         assertEquals("mvn:ch.exense.test:other:1.0.0", dependencies.get(1).getPackageReference());
         assertEquals("mvn:ch.exense.test:other-lib:1.0.0", dependencies.get(1).getLibraryReference());
-        assertEquals("Common", dependencies.get(1).getProject());
         String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
         assertTrue(descriptor, descriptor.contains("# A comment kept when the dependencies change"));
         assertTrue(descriptor, descriptor.contains("OpenedPlan"));
@@ -243,7 +241,7 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
         String snippet = "<dependency>\r\n  <groupId>ch.exense.test</groupId>\r\n  <artifactId>shared</artifactId>\r\n"
             + "  <version>1.0.0</version>\r\n</dependency>";
 
-        fragmentManager(opened).addDependency(snippet, null, null);
+        fragmentManager(opened).addDependency(snippet, null);
         String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
 
         assertFalse(descriptor, descriptor.contains("\r"));
@@ -316,14 +314,14 @@ public class StudioAutomationPackageDependencyManagerTest extends AbstractAutoma
             name: opened
             dependencies:
               - package: mvn:ch.exense.test:shared:1.0.0
-                project: Common
+                library: mvn:ch.exense.test:library:1.0.0
             """);
 
         fragmentManager(opened).removeDependency(0);
         String descriptor = Files.readString(new File(opened, "automation-package.yaml").toPath());
 
         assertFalse(descriptor, descriptor.contains("shared"));
-        assertFalse(descriptor, descriptor.contains("Common"));
+        assertFalse(descriptor, descriptor.contains("library"));
         assertEquals(List.of(), fragmentManager(opened).getDependencies());
     }
 

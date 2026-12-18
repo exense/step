@@ -149,7 +149,7 @@ class AutomationPackageDependencyManager {
                 librarySource == null ? null : librarySource.reference());
             description = "'" + dependencyInfo + "'";
             AutomationPackageDependencyParameters dependencyParameters = manager.getDependencyParametersProvider()
-                .getParameters(declaration.project(), consumerParameters);
+                .getParameters(consumerParameters.dependenciesProjectName, consumerParameters);
 
             ReentrantLock dependencyLock = dependencyLocks.computeIfAbsent(dependencyInfo, k -> new ReentrantLock());
             dependencyLock.lock();

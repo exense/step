@@ -117,6 +117,7 @@ public class ApCommand extends BaseCommand {
         public static final String KEYWORDS_ATTRIBUTES = "--keywordsAttributes";
         public static final String TOKEN_SELECTION_CRITERIA = "--tokenSelectionCriteria";
         public static final String EXECUTE_KEYWORDS_ON_CONTROLLER = "--executeKeywordsOnController";
+        public static final String DEPENDENCIES_PROJECT_NAME = "--dependenciesProjectName";
 
         @CommandLine.Option(names = {"--async"}, defaultValue = "false", showDefaultValue = CommandLine.Help.Visibility.ALWAYS,
             description = "Updating an existing package while executions based on it are running will be delayed until these executions end. With this property set to true, the deployment will not wait in case of such delayed updates and will return as soon as the update has been scheduled.")
@@ -154,6 +155,10 @@ public class ApCommand extends BaseCommand {
             description = "Forces all keywords in this package to execute locally on the controller rather than on an agent. Keywords already configured individually to run locally, or that are composite keywords, will always run locally regardless of this setting.")
         protected boolean executeKeywordsOnController;
 
+        @CommandLine.Option(names = {DEPENDENCIES_PROJECT_NAME}, description = "Step Enterprise only: the project to deploy the dependencies of this package in. "
+            + "It must be the project of the package (default) or a global project. All the dependencies are deployed in the same project.")
+        protected String dependenciesProjectName;
+
         @Override
         public Integer call() throws Exception {
             super.call();
@@ -181,6 +186,7 @@ public class ApCommand extends BaseCommand {
                 .setKeywordsAttributes(keywordsAttributes)
                 .setTokenSelectionCriteria(tokenSelectionCriteria)
                 .setExecuteKeywordsOnController(executeKeywordsOnController)
+                .setDependenciesProjectName(dependenciesProjectName)
                 .setlibraryMavenArtifact(packageLibraryMavenArtifact)
                 .setManagedLibraryName(managedLibraryName)
                 .setLibraryFile(packageLibraryMavenArtifact != null || managedLibraryName != null || library == null || library.isEmpty() ? null : preparePackageLibraryFile(library));

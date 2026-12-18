@@ -49,18 +49,16 @@ public class AutomationPackageDescriptorDependenciesTest {
             dependencies:
               - package: mvn:ch.exense.examples:shared-keywords:1.2.0
                 library: mvn:ch.exense.examples:shared-libs:1.0.0
-                project: Common
               - package: ../local-keywords
             """);
 
         List<YamlAutomationPackageDependency> dependencies = descriptor.getDependencies();
         assertEquals(2, dependencies.size());
         assertEquals(new AutomationPackageDependencyDeclaration("mvn:ch.exense.examples:shared-keywords:1.2.0",
-            "mvn:ch.exense.examples:shared-libs:1.0.0", "Common"), dependencies.get(0).toDeclaration());
+            "mvn:ch.exense.examples:shared-libs:1.0.0"), dependencies.get(0).toDeclaration());
         YamlAutomationPackageDependency local = dependencies.get(1);
         assertEquals("../local-keywords", local.getPackageReference());
         assertNull(local.getLibraryReference());
-        assertNull(local.getProject());
     }
 
     @Test
@@ -134,13 +132,12 @@ public class AutomationPackageDescriptorDependenciesTest {
 
         YamlAutomationPackageDependency dependency = new YamlAutomationPackageDependency(descriptor.getPatchingContext());
         dependency.setPackageReference("mvn:ch.exense.examples:shared-keywords:1.2.0");
-        dependency.setProject("Common");
         descriptor.getDependencies().add(dependency);
 
         String yaml = descriptor.getPatchingContext().getCurrentYaml();
         AutomationPackageDescriptorYaml reread = readDescriptor(yaml);
         assertEquals(1, reread.getDependencies().size());
-        assertEquals(new AutomationPackageDependencyDeclaration("mvn:ch.exense.examples:shared-keywords:1.2.0", null, "Common"),
+        assertEquals(new AutomationPackageDependencyDeclaration("mvn:ch.exense.examples:shared-keywords:1.2.0", null),
             reread.getDependencies().get(0).toDeclaration());
     }
 

@@ -274,11 +274,10 @@ public class AutomationPackageYamlFragmentManager {
      * Adds a dependency after the ones declared by the descriptor, and writes the descriptor.
      *
      * @param libraryReference the library, {@code null} or blank for none
-     * @param project          the target project, {@code null} or blank for the project of the automation package
      * @throws IllegalArgumentException if a source is invalid, see {@link YamlAutomationPackageDependency#toDeclaration()}
      */
-    public synchronized void addDependency(String packageReference, String libraryReference, String project) {
-        descriptor().getDependencies().add(newDependency(packageReference, libraryReference, project));
+    public synchronized void addDependency(String packageReference, String libraryReference) {
+        descriptor().getDependencies().add(newDependency(packageReference, libraryReference));
         descriptorYaml.writeToDisk();
     }
 
@@ -288,10 +287,10 @@ public class AutomationPackageYamlFragmentManager {
      * @param index the position of the dependency, see {@link #getDependencies()}
      * @throws IllegalArgumentException if the index or a source is invalid
      */
-    public synchronized void replaceDependency(int index, String packageReference, String libraryReference, String project) {
+    public synchronized void replaceDependency(int index, String packageReference, String libraryReference) {
         PatchableYamlList<YamlAutomationPackageDependency> dependencies = descriptor().getDependencies();
         YamlAutomationPackageDependency oldDependency = dependencyAt(dependencies, index);
-        dependencies.replaceItem(oldDependency, newDependency(packageReference, libraryReference, project));
+        dependencies.replaceItem(oldDependency, newDependency(packageReference, libraryReference));
         descriptorYaml.writeToDisk();
     }
 
@@ -322,11 +321,10 @@ public class AutomationPackageYamlFragmentManager {
         return dependencies.get(index);
     }
 
-    private YamlAutomationPackageDependency newDependency(String packageReference, String libraryReference, String project) {
+    private YamlAutomationPackageDependency newDependency(String packageReference, String libraryReference) {
         YamlAutomationPackageDependency dependency = new YamlAutomationPackageDependency(descriptorYaml.getPatchingContext());
         dependency.setPackageReference(toReference(packageReference));
         dependency.setLibraryReference(toReference(libraryReference));
-        dependency.setProject(trimToNull(project));
         // Checks the sources before anything is written
         dependency.toDeclaration();
         return dependency;

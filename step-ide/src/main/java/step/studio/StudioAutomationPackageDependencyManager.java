@@ -146,7 +146,7 @@ public class StudioAutomationPackageDependencyManager {
     private static StudioDependency status(int index, YamlAutomationPackageDependency yamlDependency, String displayReference,
                                            AutomationPackage deployed, String error) {
         return new StudioDependency(index, yamlDependency.getPackageReference(), yamlDependency.getLibraryReference(),
-            yamlDependency.getProject(), displayReference, deployed == null ? null : deployed.getId().toHexString(),
+            displayReference, deployed == null ? null : deployed.getId().toHexString(),
             deployed == null ? null : deployed.getAttribute(AbstractOrganizableObject.NAME), error);
     }
 

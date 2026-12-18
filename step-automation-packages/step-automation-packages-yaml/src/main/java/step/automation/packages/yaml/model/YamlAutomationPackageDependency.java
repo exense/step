@@ -36,7 +36,6 @@ public class YamlAutomationPackageDependency extends PatchableYamlModelBase {
     public static final String DEPENDENCIES_FIELD_NAME = "dependencies";
     public static final String PACKAGE_FIELD_NAME = "package";
     public static final String LIBRARY_FIELD_NAME = "library";
-    public static final String PROJECT_FIELD_NAME = "project";
 
     // 'package' is a Java keyword, hence the explicit property name
     @JsonProperty(PACKAGE_FIELD_NAME)
@@ -44,8 +43,6 @@ public class YamlAutomationPackageDependency extends PatchableYamlModelBase {
 
     @JsonProperty(LIBRARY_FIELD_NAME)
     private String libraryReference;
-
-    private String project;
 
     @JsonCreator
     public YamlAutomationPackageDependency(@JacksonInject(useInput = OptBoolean.FALSE, optional = OptBoolean.TRUE) PatchingContext context) {
@@ -72,19 +69,11 @@ public class YamlAutomationPackageDependency extends PatchableYamlModelBase {
         this.libraryReference = libraryReference;
     }
 
-    public String getProject() {
-        return project;
-    }
-
-    public void setProject(String project) {
-        this.project = project;
-    }
-
     /**
      * @return the declaration of this dependency
      * @throws IllegalArgumentException if a source is invalid (see {@link AutomationPackageDependencyDeclaration})
      */
     public AutomationPackageDependencyDeclaration toDeclaration() {
-        return new AutomationPackageDependencyDeclaration(packageReference, libraryReference, project);
+        return new AutomationPackageDependencyDeclaration(packageReference, libraryReference);
     }
 }

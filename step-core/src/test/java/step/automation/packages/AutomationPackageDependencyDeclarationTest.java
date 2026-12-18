@@ -57,9 +57,9 @@ public class AutomationPackageDependencyDeclarationTest {
     @Test
     public void theDisplayReferenceIsTheShortForm() {
         AutomationPackageDependencyDeclaration snippet = new AutomationPackageDependencyDeclaration(
-            "<dependency><groupId>ch.exense</groupId><artifactId>shared</artifactId><version>1.2.0</version></dependency>", null, null);
+            "<dependency><groupId>ch.exense</groupId><artifactId>shared</artifactId><version>1.2.0</version></dependency>", null);
         assertEquals("mvn:ch.exense:shared:1.2.0", snippet.displayReference());
-        assertEquals("C:\\aps\\shared.jar", new AutomationPackageDependencyDeclaration("C:\\aps\\shared.jar", null, null).displayReference());
+        assertEquals("C:\\aps\\shared.jar", new AutomationPackageDependencyDeclaration("C:\\aps\\shared.jar", null).displayReference());
     }
 
     @Test
@@ -80,45 +80,44 @@ public class AutomationPackageDependencyDeclarationTest {
     @Test
     public void declarationChecksItsSources() {
         AutomationPackageDependencyDeclaration declaration = new AutomationPackageDependencyDeclaration(
-            "mvn:ch.exense:shared:1.2.0", "mvn:ch.exense:shared-lib:1.0.0", "Common");
+            "mvn:ch.exense:shared:1.2.0", "mvn:ch.exense:shared-lib:1.0.0");
         assertTrue(declaration.packageSource() instanceof AutomationPackageDependencySource.Maven);
         assertTrue(declaration.librarySource().orElseThrow() instanceof AutomationPackageDependencySource.Maven);
 
-        AutomationPackageDependencyDeclaration withoutLibrary = new AutomationPackageDependencyDeclaration("../shared", null, null);
+        AutomationPackageDependencyDeclaration withoutLibrary = new AutomationPackageDependencyDeclaration("../shared", null);
         assertFalse(withoutLibrary.librarySource().isPresent());
 
-        assertThrows(IllegalArgumentException.class, () -> new AutomationPackageDependencyDeclaration(null, null, null));
-        assertThrows(IllegalArgumentException.class, () -> new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared", null, null));
-        assertThrows(IllegalArgumentException.class, () -> new AutomationPackageDependencyDeclaration("../shared", "managed:LIB", null));
-        assertThrows(IllegalArgumentException.class, () -> new AutomationPackageDependencyDeclaration("../shared", null, " "));
+        assertThrows(IllegalArgumentException.class, () -> new AutomationPackageDependencyDeclaration(null, null));
+        assertThrows(IllegalArgumentException.class, () -> new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared", null));
+        assertThrows(IllegalArgumentException.class, () -> new AutomationPackageDependencyDeclaration("../shared", "managed:LIB"));
     }
 
     @Test
     public void validateForDeploymentRejectsSnapshots() {
-        new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0", "mvn:ch.exense:lib:1.0.0", null)
+        new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0", "mvn:ch.exense:lib:1.0.0")
             .validateForDeployment(false);
 
         IllegalArgumentException packageError = assertThrows(IllegalArgumentException.class, () ->
-            new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0-SNAPSHOT", null, null).validateForDeployment(true));
+            new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0-SNAPSHOT", null).validateForDeployment(true));
         assertTrue(packageError.getMessage(), packageError.getMessage().contains("The package of the automation package dependency"));
         assertTrue(packageError.getMessage(), packageError.getMessage().contains("SNAPSHOT"));
 
         IllegalArgumentException libraryError = assertThrows(IllegalArgumentException.class, () ->
-            new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0", "mvn:ch.exense:lib:1.0.0-SNAPSHOT", null)
+            new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0", "mvn:ch.exense:lib:1.0.0-SNAPSHOT")
                 .validateForDeployment(true));
         assertTrue(libraryError.getMessage(), libraryError.getMessage().contains("The library of the automation package dependency"));
     }
 
     @Test
     public void validateForDeploymentRejectsLocalPathsWhenNotAllowed() {
-        new AutomationPackageDependencyDeclaration("../shared", "../lib.jar", null).validateForDeployment(true);
+        new AutomationPackageDependencyDeclaration("../shared", "../lib.jar").validateForDeployment(true);
 
         IllegalArgumentException packageError = assertThrows(IllegalArgumentException.class, () ->
-            new AutomationPackageDependencyDeclaration("../shared", null, null).validateForDeployment(false));
+            new AutomationPackageDependencyDeclaration("../shared", null).validateForDeployment(false));
         assertTrue(packageError.getMessage(), packageError.getMessage().contains("Local paths are only supported"));
 
         IllegalArgumentException libraryError = assertThrows(IllegalArgumentException.class, () ->
-            new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0", "../lib.jar", null).validateForDeployment(false));
+            new AutomationPackageDependencyDeclaration("mvn:ch.exense:shared:1.2.0", "../lib.jar").validateForDeployment(false));
         assertTrue(libraryError.getMessage(), libraryError.getMessage().contains("The library of the automation package dependency"));
     }
 

@@ -30,6 +30,7 @@ public class AutomationPackageUpdateParameterBuilder {
     private boolean executeFunctionsLocally;
     private boolean reloading = false;
     private AutomationPackageDependencyInfo dependencyInfo;
+    private String dependenciesProjectName;
 
     public AutomationPackageUpdateParameterBuilder withAllowUpdate(boolean allowUpdate) {
         this.allowUpdate = allowUpdate;
@@ -63,6 +64,15 @@ public class AutomationPackageUpdateParameterBuilder {
 
     public AutomationPackageUpdateParameterBuilder withActivationExpression(String activationExpression) {
         this.activationExpression = activationExpression;
+        return this;
+    }
+
+    /**
+     * @param dependenciesProjectName the name of the project to deploy the dependencies in. {@code null} or blank
+     *                                for the project of the automation package
+     */
+    public AutomationPackageUpdateParameterBuilder withDependenciesProjectName(String dependenciesProjectName) {
+        this.dependenciesProjectName = (dependenciesProjectName == null || dependenciesProjectName.isBlank()) ? null : dependenciesProjectName.trim();
         return this;
     }
 
@@ -170,6 +180,7 @@ public class AutomationPackageUpdateParameterBuilder {
         this.reloading = true;
         // Keep the dependency info, otherwise the reloaded automation package dependency becomes a regular one
         this.dependencyInfo = oldPackage.getDependencyInfo();
+        this.dependenciesProjectName = oldPackage.getDependenciesProjectName();
         return this;
     }
 
@@ -215,7 +226,7 @@ public class AutomationPackageUpdateParameterBuilder {
         return new AutomationPackageUpdateParameter(allowUpdate, allowCreate, explicitOldId, apSource,
             apLibrarySource, versionName, activationExpression, enricher, objectPredicate, writeAccessValidator,
             async, actorUser, forceRefreshOfSnapshots, checkForSameOrigin, functionsAttributes, plansAttributes,
-            tokenSelectionCriteria, executeFunctionsLocally, reloading, dependencyInfo);
+            tokenSelectionCriteria, executeFunctionsLocally, reloading, dependencyInfo, dependenciesProjectName);
     }
 
 

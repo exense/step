@@ -159,11 +159,7 @@ public class YamlAutomationPackageSchemaGenerator {
             .add(YamlAutomationPackageDependency.LIBRARY_FIELD_NAME, jsonProvider.createObjectBuilder()
                 .add("type", "string")
                 .add("minLength", 1)
-                .add("description", "Optional - The library of the automation package. " + sourceFormat + " A local path must be a file."))
-            .add(YamlAutomationPackageDependency.PROJECT_FIELD_NAME, jsonProvider.createObjectBuilder()
-                .add("type", "string")
-                .add("minLength", 1)
-                .add("description", "Optional - The project to deploy the dependency in. Either the same project as the automation package (default) or a global project."));
+                .add("description", "Optional - The library of the automation package. " + sourceFormat + " A local path must be a file."));
         return jsonProvider.createObjectBuilder()
             .add("type", "array")
             .add("items", jsonProvider.createObjectBuilder()

@@ -66,12 +66,12 @@ public class RemoteAutomationPackageClientImpl extends AbstractRemoteClient impl
                                                                          String versionName, String activationExpr,
                                                                          Map<String, String> plansAttributes, Map<String, String> functionsAttributes,
                                                                          Map<String, String> tokenSelectionCriteria, Boolean executeFunctionsLocally,
-                                                                         Boolean async, Boolean forceRefreshOfSnapshots,
+                                                                         String dependenciesProjectName, Boolean async, Boolean forceRefreshOfSnapshots,
                                                                          long deploymentTimeoutMs) throws AutomationPackageClientException {
         // The deployment endpoint is asynchronous: it immediately returns an AsyncTaskStatus that we poll until the
         // deployment (which may wait for running executions to release the package) reaches a final state.
         AsyncTaskStatus<AutomationPackageUpdateResult> initialStatus = uploadPackage(automationPackageSource, apLibrarySource, versionName, activationExpr,
-            plansAttributes, functionsAttributes, tokenSelectionCriteria, executeFunctionsLocally, async, forceRefreshOfSnapshots,
+            plansAttributes, functionsAttributes, tokenSelectionCriteria, executeFunctionsLocally, dependenciesProjectName, async, forceRefreshOfSnapshots,
             multiPartEntity -> {
                 Invocation.Builder builder = requestBuilder("/rest/automation-packages");
                 return RemoteAutomationPackageClientImpl.this.executeRequest(() -> builder.put(multiPartEntity, new GenericType<AsyncTaskStatus<AutomationPackageUpdateResult>>() {
@@ -171,8 +171,8 @@ public class RemoteAutomationPackageClientImpl extends AbstractRemoteClient impl
                                   AutomationPackageSource apLibrarySource,
                                   String versionName, String activationExpr,
                                   Map<String, String> plansAttributes, Map<String, String> functionsAttributes,
-                                  Map<String, String> tokenSelectionCriteria, Boolean executeFunctionsLocally, Boolean async, Boolean forceRefreshOfSnapshots,
-                                  Function<Entity<MultiPart>, T> executeRequest) throws AutomationPackageClientException {
+                                  Map<String, String> tokenSelectionCriteria, Boolean executeFunctionsLocally, String dependenciesProjectName,
+                                  Boolean async, Boolean forceRefreshOfSnapshots, Function<Entity<MultiPart>, T> executeRequest) throws AutomationPackageClientException {
         MultiPart multiPart = prepareFileDataMultiPart(automationPackageSource, apLibrarySource);
 
         addStringBodyPart("versionName", versionName, multiPart);
@@ -187,6 +187,7 @@ public class RemoteAutomationPackageClientImpl extends AbstractRemoteClient impl
         addMapBodyPart("functionsAttributes", functionsAttributes, multiPart);
         addMapBodyPart("tokenSelectionCriteria", tokenSelectionCriteria, multiPart);
         addBooleanBodyPart("executeFunctionsLocally", executeFunctionsLocally, multiPart);
+        addStringBodyPart("dependenciesProjectName", dependenciesProjectName, multiPart);
 
         Entity<MultiPart> entity = Entity.entity(multiPart, multiPart.getMediaType());
         try {

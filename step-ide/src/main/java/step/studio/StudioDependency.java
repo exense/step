@@ -24,13 +24,12 @@ package step.studio;
  * @param index               the position of the declaration in the descriptor
  * @param packageReference    the package, as written in the descriptor
  * @param libraryReference    the library, as written in the descriptor. {@code null} if there is none
- * @param project             the target project, {@code null} for the project of the declaring automation package
  * @param displayReference    the package as shown to the user: Maven coordinates in the short form, or the local path.
  *                            The package as written if it is invalid
  * @param automationPackageId the id of the deployed dependency, {@code null} if it cannot be deployed
  * @param name                the name of the deployed dependency, {@code null} if it cannot be deployed
  * @param error               why the dependency cannot be deployed, {@code null} if it is deployed
  */
-public record StudioDependency(int index, String packageReference, String libraryReference, String project,
-                               String displayReference, String automationPackageId, String name, String error) {
+public record StudioDependency(int index, String packageReference, String libraryReference, String displayReference,
+                                String automationPackageId, String name, String error) {
 }

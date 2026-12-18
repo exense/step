@@ -288,15 +288,14 @@ public class AutomationPackageReaderTest {
                 dependencies:
                   - package: mvn:ch.exense.examples:shared-keywords:1.2.0
                     library: mvn:ch.exense.examples:shared-libs:1.0.0
-                    project: Common
                   - package: ../local-keywords
                 """);
 
             AutomationPackageContent content = readAutomationPackageFromJarFile(apFolder, null, null);
 
             assertEquals(List.of(
-                new AutomationPackageDependencyDeclaration("mvn:ch.exense.examples:shared-keywords:1.2.0", "mvn:ch.exense.examples:shared-libs:1.0.0", "Common"),
-                new AutomationPackageDependencyDeclaration("../local-keywords", null, null)
+                new AutomationPackageDependencyDeclaration("mvn:ch.exense.examples:shared-keywords:1.2.0", "mvn:ch.exense.examples:shared-libs:1.0.0"),
+                new AutomationPackageDependencyDeclaration("../local-keywords", null)
             ), content.getDependencies());
         } finally {
             FileHelper.deleteFolder(apFolder);

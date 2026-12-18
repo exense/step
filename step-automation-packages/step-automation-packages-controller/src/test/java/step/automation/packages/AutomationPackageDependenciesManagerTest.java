@@ -25,6 +25,7 @@ import org.junit.After;
 import org.junit.Test;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.maven.MavenArtifactIdentifier;
+import step.core.objectenricher.ObjectHookRegistry;
 import step.core.objectenricher.ObjectPredicate;
 import step.core.objectenricher.WriteAccessValidator;
 import step.core.plans.Plan;
@@ -283,12 +284,15 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
                 }
             });
         });
-        String inCommon = "  - package: " + SHARED_V1 + "\n    project: Common\n";
-
-        AutomationPackage common = dependencyOf(automationPackageAccessor.get(deploy(consumerPackage("consumer1", inCommon))), 0);
-        AutomationPackage reused = dependencyOf(automationPackageAccessor.get(deploy(consumerPackage("consumer2", inCommon))), 0);
+        AutomationPackage consumer1 = automationPackageAccessor.get(deploy(consumerPackage("consumer1", SHARED_V1), "Common"));
+        AutomationPackage common = dependencyOf(consumer1, 0);
+        AutomationPackage reused = dependencyOf(automationPackageAccessor.get(deploy(consumerPackage("consumer2", SHARED_V1), "Common")), 0);
         AutomationPackage local = dependencyOf(automationPackageAccessor.get(deploy(consumerPackage("consumer3", SHARED_V1))), 0);
 
+        // The project is stored, so that a reload of the automation package deploys its dependencies in the same project
+        assertEquals("Common", consumer1.getDependenciesProjectName());
+        assertEquals("Common", new AutomationPackageUpdateParameterBuilder().forRedeployPackage(new ObjectHookRegistry(), consumer1,
+            new AutomationPackageUpdateParameterBuilder().forJunit().build()).build().dependenciesProjectName);
         assertEquals("Common", common.getAttribute("project"));
         assertEquals(common.getId(), reused.getId());
         assertEquals("consumerProject", local.getAttribute("project"));
@@ -298,7 +302,7 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
         assertTrue(manager.getPackagePlans(common.getId()).stream().allMatch(p -> "Common".equals(p.getAttribute("project"))));
 
         AutomationPackageManagerException e = assertThrows(AutomationPackageManagerException.class,
-            () -> deploy(consumerPackage("consumer4", "  - package: " + SHARED_V1 + "\n    project: Forbidden\n")));
+            () -> deploy(consumerPackage("consumer4", SHARED_V1), "Forbidden"));
         assertTrue(e.getMessage(), e.getMessage().contains("Not allowed to deploy in Forbidden"));
     }
 
@@ -379,8 +383,8 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
     @Test
     public void dependenciesAreDeployedWithoutTheirConsumer() throws IOException {
         publish(SHARED_V1, dependencyPackage("shared", "v1"));
-        AutomationPackageDependencyDeclaration shared = new AutomationPackageDependencyDeclaration(SHARED_V1, null, null);
-        AutomationPackageDependencyDeclaration missing = new AutomationPackageDependencyDeclaration(MISSING, null, null);
+        AutomationPackageDependencyDeclaration shared = new AutomationPackageDependencyDeclaration(SHARED_V1, null);
+        AutomationPackageDependencyDeclaration missing = new AutomationPackageDependencyDeclaration(MISSING, null);
 
         List<AutomationPackageDependencyDeployment> deployments = manager.deployDependencies(List.of(missing, shared),
             new AutomationPackageUpdateParameterBuilder().forJunit().build());
@@ -446,9 +450,14 @@ public class AutomationPackageDependenciesManagerTest extends AbstractAutomation
     }
 
     private ObjectId deploy(File archive) throws IOException {
+        return deploy(archive, null);
+    }
+
+    private ObjectId deploy(File archive, String dependenciesProjectName) throws IOException {
         try (InputStream is = new FileInputStream(archive)) {
             return manager.createOrUpdateAutomationPackage(new AutomationPackageUpdateParameterBuilder().forJunit()
                 .withApSource(AutomationPackageFileSource.withInputStream(is, archive.getName()))
+                .withDependenciesProjectName(dependenciesProjectName)
                 .build()).getId();
         }
     }

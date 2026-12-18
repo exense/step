@@ -1403,6 +1403,7 @@ public class AutomationPackageManager {
         newPackage.setFunctionsAttributes(parameters.functionsAttributes);
         newPackage.setTokenSelectionCriteria(parameters.tokenSelectionCriteria);
         newPackage.setExecuteFunctionsLocally(parameters.executionFunctionsLocally);
+        newPackage.setDependenciesProjectName(parameters.dependenciesProjectName);
 
         newPackage.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_FILE_NAME, fileName);
 

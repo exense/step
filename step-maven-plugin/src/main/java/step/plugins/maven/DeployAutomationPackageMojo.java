@@ -99,6 +99,9 @@ public class DeployAutomationPackageMojo extends AbstractAutomationPackageMojo {
     @Parameter(property = "step-deploy-automation-package.execute-keywords-on-controller")
     private Boolean executeKeywordsOnController;
 
+    @Parameter(property = "step-deploy-automation-package.dependencies-project-name")
+    private String dependenciesProjectName;
+
     @Override
     protected ControllerCredentials getControllerCredentials() {
         String authToken = getAuthToken();
@@ -152,7 +155,8 @@ public class DeployAutomationPackageMojo extends AbstractAutomationPackageMojo {
             .setPlansAttributes(getPlansAttributes())
             .setKeywordsAttributes(getKeywordsAttributes())
             .setTokenSelectionCriteria(getTokenSelectionCriteria())
-            .setExecuteKeywordsOnController(getExecuteKeywordsOnController());
+            .setExecuteKeywordsOnController(getExecuteKeywordsOnController())
+            .setDependenciesProjectName(getDependenciesProjectName());
     }
 
     protected File getFileToUpload() throws MojoExecutionException {
@@ -327,6 +331,14 @@ public class DeployAutomationPackageMojo extends AbstractAutomationPackageMojo {
 
     public void setExecuteKeywordsOnController(Boolean executeKeywordsOnController) {
         this.executeKeywordsOnController = executeKeywordsOnController;
+    }
+
+    public String getDependenciesProjectName() {
+        return dependenciesProjectName;
+    }
+
+    public void setDependenciesProjectName(String dependenciesProjectName) {
+        this.dependenciesProjectName = dependenciesProjectName;
     }
 
     protected boolean isLocalMavenArtifact() {

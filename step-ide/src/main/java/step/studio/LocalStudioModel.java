@@ -371,11 +371,10 @@ public class LocalStudioModel implements ExecutionDiversion {
      * Adds a dependency to the descriptor of the open package, and reloads the package to deploy its dependencies.
      *
      * @param libraryReference the library, {@code null} or blank for none
-     * @param project          the target project, {@code null} or blank for the project of the package
      * @throws IllegalArgumentException if a source is invalid
      */
-    public synchronized void addDependency(String packageReference, String libraryReference, String project) throws Exception {
-        requireCurrentFragmentManager().addDependency(packageReference, libraryReference, project);
+    public synchronized void addDependency(String packageReference, String libraryReference) throws Exception {
+        requireCurrentFragmentManager().addDependency(packageReference, libraryReference);
         reloadCurrentAutomationPackage();
     }
 
@@ -385,8 +384,8 @@ public class LocalStudioModel implements ExecutionDiversion {
      * @param index the position of the dependency, see {@link StudioDependency#index()}
      * @throws IllegalArgumentException if the index or a source is invalid
      */
-    public synchronized void replaceDependency(int index, String packageReference, String libraryReference, String project) throws Exception {
-        requireCurrentFragmentManager().replaceDependency(index, packageReference, libraryReference, project);
+    public synchronized void replaceDependency(int index, String packageReference, String libraryReference) throws Exception {
+        requireCurrentFragmentManager().replaceDependency(index, packageReference, libraryReference);
         reloadCurrentAutomationPackage();
     }
 

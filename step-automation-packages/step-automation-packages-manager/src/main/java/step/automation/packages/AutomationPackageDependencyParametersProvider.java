@@ -25,16 +25,17 @@ import org.slf4j.LoggerFactory;
  * Provides the parameters to reuse or deploy the dependencies of an automation package.
  * <p>
  * The default implementation uses the access parameters of the automation package declaring the dependency and
- * ignores the declared project: the open source edition has no projects, and isolated executions deploy everything
- * in memory. The enterprise edition replaces it on the main manager to deploy dependencies in global projects.
+ * ignores the project given for the dependencies: the open source edition has no projects, and isolated executions
+ * deploy everything in memory. The enterprise edition replaces it on the main manager to deploy dependencies in global projects.
  */
 public interface AutomationPackageDependencyParametersProvider {
 
     /**
-     * @param projectName        the project declared for the dependency, {@code null} if none
+     * @param projectName        the project given for the dependencies of the automation package (deployment parameter
+     *                           {@code dependenciesProjectName}), {@code null} for the project of the automation package
      * @param consumerParameters the access parameters of the deployment of the automation package declaring it
      * @return the parameters to reuse or deploy the dependency
-     * @throws AutomationPackageManagerException if the declared project cannot be used
+     * @throws AutomationPackageManagerException if the project cannot be used
      */
     AutomationPackageDependencyParameters getParameters(String projectName, AutomationPackageAccessParameters consumerParameters);
 
@@ -45,7 +46,7 @@ public interface AutomationPackageDependencyParametersProvider {
         @Override
         public AutomationPackageDependencyParameters getParameters(String projectName, AutomationPackageAccessParameters consumerParameters) {
             if (projectName != null) {
-                logger.warn("The project '{}' declared for an automation package dependency is ignored: the dependency is deployed with the automation package declaring it.", projectName);
+                logger.warn("The project '{}' given for the automation package dependencies is ignored: the dependency is deployed with the automation package declaring it.", projectName);
             }
             return new AutomationPackageDependencyParameters(consumerParameters.enricher, consumerParameters.objectPredicate,
                 consumerParameters.writeAccessValidator, consumerParameters.actorUser, consumerParameters.objectPredicate, () -> {

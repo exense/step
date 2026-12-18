@@ -164,9 +164,8 @@ public class LocalStudioServices extends AbstractStepServices {
      *
      * @param packageReference the package: Maven coordinates (short form or Maven dependency snippet) or a local path
      * @param libraryReference the library, {@code null} or blank for none
-     * @param project          the target project, {@code null} or blank for the project of the automation package
      */
-    public record StudioDependencyRequest(String packageReference, String libraryReference, String project) {
+    public record StudioDependencyRequest(String packageReference, String libraryReference) {
     }
 
     /**
@@ -196,7 +195,7 @@ public class LocalStudioServices extends AbstractStepServices {
     @Produces(MediaType.APPLICATION_JSON)
     public List<StudioDependency> addDependency(StudioDependencyRequest request) {
         StudioDependencyRequest dependency = requireDependency(request);
-        return changeDependencies(() -> model().addDependency(dependency.packageReference(), dependency.libraryReference(), dependency.project()));
+        return changeDependencies(() -> model().addDependency(dependency.packageReference(), dependency.libraryReference()));
     }
 
     /**
@@ -211,7 +210,7 @@ public class LocalStudioServices extends AbstractStepServices {
     @Produces(MediaType.APPLICATION_JSON)
     public List<StudioDependency> replaceDependency(@PathParam("index") int index, StudioDependencyRequest request) {
         StudioDependencyRequest dependency = requireDependency(request);
-        return changeDependencies(() -> model().replaceDependency(index, dependency.packageReference(), dependency.libraryReference(), dependency.project()));
+        return changeDependencies(() -> model().replaceDependency(index, dependency.packageReference(), dependency.libraryReference()));
     }
 
     /**
