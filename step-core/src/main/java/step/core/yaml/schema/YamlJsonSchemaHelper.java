@@ -24,6 +24,8 @@ import jakarta.json.spi.JsonProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import step.core.ReflectionUtils;
+import step.core.yaml.YamlFieldOrder;
+import step.core.yaml.YamlFieldPriority;
 import step.core.yaml.YamlFields;
 import step.handlers.javahandler.jsonschema.*;
 
@@ -31,6 +33,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public class YamlJsonSchemaHelper {
 
@@ -45,7 +49,8 @@ public class YamlJsonSchemaHelper {
     public static final String DYNAMIC_KEYWORD_INPUTS_DEF = "DynamicKeywordInputsDef";
     public static final String PLAN_DEF = "PlanDef";
     public static final String COMPOSITE_PLAN_DEF = "CompositePlanDef";
-    public static final String DEFS_PREFIX = "#/$defs/";
+    public static final String DEFS_NAME = "definitions";
+    public static final String DEFS_PREFIX = "#/" + DEFS_NAME + "/";
     private final JsonProvider jsonProvider;
 
     public YamlJsonSchemaHelper(JsonProvider jsonProvider) {
@@ -84,7 +89,9 @@ public class YamlJsonSchemaHelper {
         JsonObjectBuilder propertiesBuilder = jsonProvider.createObjectBuilder();
 
         List<String> requiredProperties = new ArrayList<>();
-        extractPropertiesFromClass(jsonSchemaCreator, clazz, propertiesBuilder, requiredProperties, null);
+        List<Field> allFieldsInHierarchy = orderFieldsByPriority(ReflectionUtils.getAllFieldsInHierarchy(clazz, null),
+            f -> f.getAnnotation(YamlFieldOrder.class));
+        extractPropertiesFromClass(jsonSchemaCreator, clazz, propertiesBuilder, requiredProperties, allFieldsInHierarchy);
 
         res.add("properties", propertiesBuilder);
         if (!additionalProperties) {
@@ -99,11 +106,8 @@ public class YamlJsonSchemaHelper {
      */
     public void extractPropertiesFromClass(JsonSchemaCreator jsonSchemaCreator, Class<?> clazz,
                                            JsonObjectBuilder output, List<String> requiredPropertiesOutput,
-                                           Class<?> untilParentClassIs) throws JsonSchemaPreparationException {
+                                           List<Field> allFieldsInHierarchy) throws JsonSchemaPreparationException {
         log.info("Preparing json schema for class {}...", clazz);
-
-        // analyze the class hierarchy
-        List<Field> allFieldsInHierarchy = ReflectionUtils.getAllFieldsInHierarchy(clazz, untilParentClassIs);
 
         // for each field we want either build the json schema via reflection
         // or use some predefined schemas for some special classes (like step.core.dynamicbeans.DynamicValue)
@@ -146,7 +150,7 @@ public class YamlJsonSchemaHelper {
      *             "type": "object"
      *           },
      *           {
-     *             "$ref": "#/$defs/DynamicExpressionDef"
+     *             "$ref": "#/definitions/DynamicExpressionDef"
      *           }
      *         ]
      *       }
@@ -282,6 +286,7 @@ public class YamlJsonSchemaHelper {
 
         schemaBuilder.add(yamlName, propertiesBuilder);
         res.add("properties", schemaBuilder);
+
         res.add("additionalProperties", false);
         return res;
     }
@@ -307,5 +312,16 @@ public class YamlJsonSchemaHelper {
         result.add(new EnumFieldProcessor());
 
         return result;
+    }
+
+
+    public static <T> List<T> orderFieldsByPriority(List<T> fields, Function<T, YamlFieldOrder> annotationGetter) {
+        return fields.stream()
+            .sorted(Comparator.comparing(f -> getFieldPriority(annotationGetter.apply(f))))
+            .collect(Collectors.toList());
+    }
+
+    private static YamlFieldPriority getFieldPriority(YamlFieldOrder order) {
+        return order == null ? YamlFieldPriority.ARTEFACT_SPECIFIC : order.value();
     }
 }

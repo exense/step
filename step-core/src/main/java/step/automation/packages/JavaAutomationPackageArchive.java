@@ -27,10 +27,13 @@ import step.core.scanner.AnnotationScanner;
 
 import java.io.*;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.List;
+
+import static step.attachments.FileResolver.AP_RESOURCE_PREFIX;
 
 public class JavaAutomationPackageArchive extends AutomationPackageArchive {
 
@@ -181,5 +184,19 @@ public class JavaAutomationPackageArchive extends AutomationPackageArchive {
     @Override
     public ResourcePathMatchingResolver getResourcePathMatchingResolver() {
         return new ResourcePathMatchingResolver(this.classLoaderForMainApFile);
+    }
+
+    @Override
+    public String getArchiveRelativePath(URI resourceUri) {
+        if ("jar".equals(resourceUri.getScheme())) {
+            String ssp = resourceUri.getSchemeSpecificPart();
+            int sep = ssp.indexOf("!/");
+            if (sep < 0) {
+                throw new IllegalArgumentException("Not a jar entry URI: " + resourceUri);
+            }
+            return AP_RESOURCE_PREFIX + ssp.substring(sep + 2);
+        }
+
+        return AP_RESOURCE_PREFIX + getOriginalFile().toURI().relativize(resourceUri).getPath();
     }
 }

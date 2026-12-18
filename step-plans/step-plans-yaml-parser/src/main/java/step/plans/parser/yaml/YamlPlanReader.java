@@ -20,11 +20,7 @@ package step.plans.parser.yaml;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.DeserializationConfig;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationConfig;
+import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.deser.BeanDeserializer;
 import com.fasterxml.jackson.databind.deser.BeanDeserializerModifier;
 import com.fasterxml.jackson.databind.deser.std.CollectionDeserializer;
@@ -48,7 +44,6 @@ import step.core.scanner.CachedAnnotationScanner;
 import step.core.yaml.PatchableYamlModel;
 import step.core.yaml.PatchingContext;
 import step.core.yaml.YamlFieldOrder;
-import step.core.yaml.YamlFieldPriority;
 import step.core.yaml.YamlMetadata;
 import step.core.yaml.deserialization.PatchableYamlList;
 import step.core.yaml.deserialization.PatchableYamlListDeserializer;
@@ -73,15 +68,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static step.core.scanner.Classes.newInstanceAs;
+import static step.core.yaml.schema.YamlJsonSchemaHelper.orderFieldsByPriority;
 
 public class YamlPlanReader {
 
@@ -248,24 +239,7 @@ public class YamlPlanReader {
                 context.addBeanSerializerModifier(new BeanSerializerModifier() {
                     @Override
                     public List<BeanPropertyWriter> orderProperties(SerializationConfig config, BeanDescription beanDesc, List<BeanPropertyWriter> beanProperties) {
-
-                        Map<YamlFieldPriority, List<BeanPropertyWriter>> grouped = new java.util.EnumMap<>(YamlFieldPriority.class);
-                        for (YamlFieldPriority priority : YamlFieldPriority.values()) {
-                            grouped.put(priority, new ArrayList<>());
-                        }
-
-                        for (BeanPropertyWriter property : beanProperties) {
-                            YamlFieldOrder order = property.getAnnotation(YamlFieldOrder.class);
-                            YamlFieldPriority fieldPriority = order == null ? YamlFieldPriority.ARTEFACT_SPECIFIC : order.value();
-                            grouped.get(fieldPriority).add(property);
-                        }
-
-                        List<BeanPropertyWriter> orderedList = new ArrayList<>();
-                        for (YamlFieldPriority priority : YamlFieldPriority.values()) {
-                            orderedList.addAll(grouped.get(priority));
-                        }
-
-                        return orderedList;
+                        return orderFieldsByPriority(beanProperties, b -> b.getAnnotation(YamlFieldOrder.class));
                     }
                 });
 

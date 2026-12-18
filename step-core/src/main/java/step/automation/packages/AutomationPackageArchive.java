@@ -21,8 +21,12 @@ package step.automation.packages;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.*;
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.JarURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
 import java.util.List;
@@ -112,4 +116,6 @@ public abstract class AutomationPackageArchive implements Closeable {
     }
 
     abstract public ResourcePathMatchingResolver getResourcePathMatchingResolver();
+
+    abstract public String getArchiveRelativePath(URI uri);
 }

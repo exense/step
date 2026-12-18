@@ -12,21 +12,17 @@ import step.core.scheduler.automation.AutomationPackageSchedule;
 import step.core.scheduler.automation.AutomationPackageScheduleRegistration;
 import step.core.yaml.deserialization.PatchableYamlList;
 
-import java.io.ByteArrayInputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static step.core.Constants.STEP_YAML_SCHEMA_VERSION_STRING;
 
 public class PatchingContextTest {
 
-    private static final String EXPECTED_UNMODIFIED = """
-        version: 1.3.0
+    private static final String EXPECTED_UNMODIFIED = "version: " + STEP_YAML_SCHEMA_VERSION_STRING + "\n" + """
         name: "complete-package"
         fragments:
           - "importPlans.yml"
@@ -102,8 +98,7 @@ public class PatchingContextTest {
             planName: "Second Plan"
         """;
 
-    private static final String EXPECTED_REMOVED_1 = """
-        version: 1.3.0
+    private static final String EXPECTED_REMOVED_1 = "version: " + STEP_YAML_SCHEMA_VERSION_STRING + "\n" + """
         name: "complete-package"
         fragments:
           - "importKeywords.yml"
@@ -149,8 +144,7 @@ public class PatchingContextTest {
             planName: "First Plan"
         """;
 
-    private static final String EXPECTED_REMOVED_2_MODIFIED = """
-        version: 1.3.0
+    private static final String EXPECTED_REMOVED_2_MODIFIED = "version: " + STEP_YAML_SCHEMA_VERSION_STRING + "\n" + """
         name: "complete-package"
         fragments:
           - "importKeywords.yml"
@@ -211,8 +205,7 @@ public class PatchingContextTest {
             lists.get(3).removeFirst();
             current = ensureValid(patchingContext.getCurrentYaml());
 
-            Assert.assertEquals("""
-                version: 1.3.0
+            Assert.assertEquals("version: " + STEP_YAML_SCHEMA_VERSION_STRING + "\n" + """
                 name: "complete-package"
                 fragments:
                   - "importKeywords.yml"

@@ -18,6 +18,17 @@
  ******************************************************************************/
 package step.plans.parser.yaml;
 
+import org.junit.Assert;
+import org.junit.Test;
+import step.artefacts.BaseArtefactPlugin;
+import step.artefacts.reports.EchoReportNode;
+import step.core.artefacts.reports.ReportNodeStatus;
+import step.core.execution.ExecutionEngine;
+import step.core.plans.Plan;
+import step.core.plans.runner.PlanRunnerResult;
+import step.engine.plugins.BasePlugin;
+import step.threadpool.ThreadPoolPlugin;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,17 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
-import org.junit.Assert;
-import org.junit.Test;
-
-import step.artefacts.BaseArtefactPlugin;
-import step.artefacts.reports.EchoReportNode;
-import step.core.artefacts.reports.ReportNodeStatus;
-import step.engine.plugins.BasePlugin;
-import step.core.execution.ExecutionEngine;
-import step.core.plans.Plan;
-import step.core.plans.runner.PlanRunnerResult;
-import step.threadpool.ThreadPoolPlugin;
+import static step.core.Constants.STEP_YAML_SCHEMA_VERSION_STRING;
 
 /**
  * End to end tests of the string interpolation of plain values in YAML plans. The main purpose of the interpolation
@@ -52,27 +53,29 @@ public class YamlPlanStringInterpolationTest {
      */
     @Test
     public void testPlainValueIsInterpolated() throws Exception {
-        Plan plan = readPlan(
-            "  - set:\n" +
-            "      key: \"host\"\n" +
-            "      value: \"myhost\"\n" +
-            "  - echo:\n" +
-            "      text: \"http://${host}:8080/api\"\n" +
-            "  - echo:\n" +
-            "      text:\n" +
-            "        expression: '\"http://\" + host + \":8080/api\"'\n");
+        Plan plan = readPlan("""
+              - set:
+                  key: "host"
+                  value: "myhost"
+              - echo:
+                  text: "http://${host}:8080/api"
+              - echo:
+                  text:
+                    expression: '"http://" + host + ":8080/api"'
+            """);
 
         Assert.assertEquals(List.of("http://myhost:8080/api", "http://myhost:8080/api"), execute(plan, null));
     }
 
     @Test
     public void testInterpolationOfKeywordInputs() throws Exception {
-        Plan plan = readPlan(
-            "  - set:\n" +
-            "      key: \"productId\"\n" +
-            "      value: \"42\"\n" +
-            "  - echo:\n" +
-            "      text: \"/products/${productId}/details\"\n");
+        Plan plan = readPlan("""
+              - set:
+                  key: "productId"
+                  value: "42"
+              - echo:
+                  text: "/products/${productId}/details"
+            """);
 
         Assert.assertEquals(List.of("/products/42/details"), execute(plan, null));
     }
@@ -82,24 +85,26 @@ public class YamlPlanStringInterpolationTest {
      */
     @Test
     public void testInterpolationOfExecutionParameters() throws Exception {
-        Plan plan = readPlan(
-            "  - echo:\n" +
-            "      text: \"Running on ${env}\"\n");
+        Plan plan = readPlan("""
+              - echo:
+                  text: "Running on ${env}"
+            """);
 
         Assert.assertEquals(List.of("Running on PROD"), execute(plan, Map.of("env", "PROD")));
     }
 
     @Test
     public void testSetValueIsInterpolated() throws Exception {
-        Plan plan = readPlan(
-            "  - set:\n" +
-            "      key: \"firstName\"\n" +
-            "      value: \"Jane\"\n" +
-            "  - set:\n" +
-            "      key: \"greeting\"\n" +
-            "      value: \"Hello ${firstName}\"\n" +
-            "  - echo:\n" +
-            "      text: \"${greeting}!\"\n");
+        Plan plan = readPlan("""
+              - set:
+                  key: "firstName"
+                  value: "Jane"
+              - set:
+                  key: "greeting"
+                  value: "Hello ${firstName}"
+              - echo:
+                  text: "${greeting}!"
+            """);
 
         Assert.assertEquals(List.of("Hello Jane!"), execute(plan, null));
     }
@@ -110,18 +115,19 @@ public class YamlPlanStringInterpolationTest {
      */
     @Test
     public void testSpecialCharactersArePreserved() throws Exception {
-        Plan plan = readPlan(
-            "  - set:\n" +
-            "      key: \"name\"\n" +
-            "      value: \"Jane\"\n" +
-            "  - echo:\n" +
-            "      text: \"C:\\\\logs\\\\${name}.txt\"\n" +
-            "  - echo:\n" +
-            "      text: '{\"user\":\"${name}\"}'\n" +
-            "  - echo:\n" +
-            "      text: \"$${name}\"\n" +
-            "  - echo:\n" +
-            "      text: \"Price: $5\"\n");
+        Plan plan = readPlan("""
+              - set:
+                  key: "name"
+                  value: "Jane"
+              - echo:
+                  text: "C:\\\\logs\\\\${name}.txt"
+              - echo:
+                  text: '{"user":"${name}"}'
+              - echo:
+                  text: "$${name}"
+              - echo:
+                  text: "Price: $5"
+            """);
 
         Assert.assertEquals(List.of("C:\\logs\\Jane.txt", "{\"user\":\"Jane\"}", "${name}", "Price: $5"),
             execute(plan, null));
@@ -132,14 +138,15 @@ public class YamlPlanStringInterpolationTest {
      */
     @Test
     public void testMultilineValueIsInterpolated() throws Exception {
-        Plan plan = readPlan(
-            "  - set:\n" +
-            "      key: \"name\"\n" +
-            "      value: \"Jane\"\n" +
-            "  - echo:\n" +
-            "      text: |-\n" +
-            "        line1\n" +
-            "        line2 ${name}\n");
+        Plan plan = readPlan("""
+              - set:
+                  key: "name"
+                  value: "Jane"
+              - echo:
+                  text: |-
+                    line1
+                    line2 ${name}
+            """);
 
         Assert.assertEquals(List.of("line1\nline2 Jane"), execute(plan, null));
     }
@@ -151,11 +158,12 @@ public class YamlPlanStringInterpolationTest {
     private Plan readPlan(String children) throws IOException, step.plans.parser.yaml.schema.YamlPlanValidationException {
         // The interpolation of plain values requires the schema 1.3.0 or later. Older plans keep their literal
         // values, see EscapeStringInterpolationYamlMigrationTaskTest
-        StringBuilder yamlPlan = new StringBuilder("version: 1.3.0\n" +
-            "name: \"string interpolation\"\n" +
-            "root:\n" +
-            "  sequence:\n" +
-            "    children:\n");
+        StringBuilder yamlPlan = new StringBuilder("version: " + STEP_YAML_SCHEMA_VERSION_STRING + "\n" + """
+            name: "string interpolation"
+            root:
+              sequence:
+                children:
+            """);
         for (String line : children.split("\n", -1)) {
             yamlPlan.append(line.isEmpty() ? line : "    " + line).append("\n");
         }

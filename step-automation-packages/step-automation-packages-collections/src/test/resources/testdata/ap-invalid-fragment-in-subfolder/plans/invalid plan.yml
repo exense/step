@@ -1,0 +1,7 @@
+plans:
+  - name: "Call MyJavaPlan"
+    root:
+      testCase:
+        children:
+          - wrongArtefact:
+              this: "that"
