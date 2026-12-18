@@ -22,20 +22,38 @@ import step.core.accessors.AbstractIdentifiableObject;
 import step.core.objectenricher.EnricheableObject;
 import step.core.objectenricher.ObjectEnricher;
 
-import java.util.TreeMap;
+import java.util.Objects;
 
+/**
+ * Links the entities of an automation package to it, and marks them if the package is a dependency of other
+ * automation packages.
+ */
 public class AutomationPackageLinkEnricher implements ObjectEnricher {
 
-    private String automationPackageId;
+    private final String automationPackageId;
+    private final boolean dependency;
 
     public AutomationPackageLinkEnricher(String automationPackageId) {
-        this.automationPackageId = automationPackageId;
+        this(automationPackageId, false);
+    }
+
+    /**
+     * @param automationPackageId the id of the automation package
+     * @param dependency          true if the automation package is a dependency: its entities then get the
+     *                            {@link AutomationPackageEntity#AUTOMATION_PACKAGE_DEPENDENCY} marker
+     */
+    public AutomationPackageLinkEnricher(String automationPackageId, boolean dependency) {
+        this.automationPackageId = Objects.requireNonNull(automationPackageId, "automationPackageId must not be null");
+        this.dependency = dependency;
     }
 
     @Override
     public void accept(EnricheableObject enricheableObject) {
-        if (enricheableObject instanceof AbstractIdentifiableObject) {
-            ((AbstractIdentifiableObject) enricheableObject).addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, automationPackageId);
+        if (enricheableObject instanceof AbstractIdentifiableObject entity) {
+            entity.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, automationPackageId);
+            if (dependency) {
+                entity.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_DEPENDENCY, true);
+            }
         }
     }
 }

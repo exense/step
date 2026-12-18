@@ -2586,7 +2586,7 @@
           "type": "string"
         },
         "version": {
-          "const": "1.3.0"
+          "const": "1.4.0"
         },
         "categories": {
           "type": "array",
@@ -2616,7 +2616,7 @@
           "type": "string"
         },
         "version": {
-          "const": "1.3.0"
+          "const": "1.4.0"
         },
         "root": {
           "$ref": "#/$defs/RootArtefactDef"

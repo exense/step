@@ -29,7 +29,8 @@ import java.nio.file.Path;
 
 /**
  * Covers what the workspace sweeps when it is created: the run directories of a CLI which never got to clean up, and
- * nothing else, the installed agents and libraries living in the same place.
+ * nothing else: neither the run directories of the processes still running, nor the installed agents and libraries
+ * living in the same place.
  */
 public class LocalAgentWorkspaceTest {
 
@@ -45,6 +46,41 @@ public class LocalAgentWorkspaceTest {
 
         Assert.assertFalse(Files.exists(agentDirectory));
         Assert.assertFalse(Files.exists(gridDirectory));
+    }
+
+    @Test
+    public void keepsTheRunDirectoriesOfARunningProcess() throws IOException {
+        long runningProcessId = ProcessHandle.current().pid();
+        Path agentDirectory = directory("agent-java-" + runningProcessId + "-123");
+        Path gridDirectory = directory("grid-" + runningProcessId + "-456");
+
+        new LocalAgentWorkspace(workDirectory.getRoot().toPath());
+
+        Assert.assertTrue(Files.isDirectory(agentDirectory));
+        Assert.assertTrue(Files.isDirectory(gridDirectory));
+    }
+
+    @Test
+    public void sweepsTheRunDirectoriesOfAnEndedProcess() throws Exception {
+        String java = ProcessHandle.current().info().command().orElseThrow();
+        Process endedProcess = new ProcessBuilder(java, "-version").start();
+        endedProcess.waitFor();
+        Path agentDirectory = directory("agent-node-" + endedProcess.pid() + "-123");
+        Path gridDirectory = directory("grid-" + endedProcess.pid() + "-456");
+
+        new LocalAgentWorkspace(workDirectory.getRoot().toPath());
+
+        Assert.assertFalse(Files.exists(agentDirectory));
+        Assert.assertFalse(Files.exists(gridDirectory));
+    }
+
+    @Test
+    public void createsTheRunDirectoriesWithTheIdOfTheCurrentProcess() throws IOException {
+        LocalAgentWorkspace workspace = new LocalAgentWorkspace(workDirectory.getRoot().toPath());
+        String processId = "-" + ProcessHandle.current().pid() + "-";
+
+        Assert.assertTrue(workspace.createAgentRunDirectory("java").getFileName().toString().startsWith("agent-java" + processId));
+        Assert.assertTrue(workspace.createGridRunDirectory().getFileName().toString().startsWith("grid" + processId));
     }
 
     @Test

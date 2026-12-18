@@ -18,12 +18,17 @@
  ******************************************************************************/
 package step.automation.packages.execution;
 
+import ch.exense.commons.io.FileHelper;
 import org.bson.types.ObjectId;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import step.automation.packages.AbstractAutomationPackageManagerTest;
+import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageEntity;
+import step.automation.packages.AutomationPackageManager;
+import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.automation.packages.execution.RepositoryWithAutomationPackageSupport.AutomationPackageFile;
 import step.automation.packages.execution.RepositoryWithAutomationPackageSupport.IsolatedPackageExecutionContext;
 import step.automation.packages.execution.RepositoryWithAutomationPackageSupport.PackageExecutionContext;
@@ -33,7 +38,10 @@ import step.core.execution.ExecutionEngine;
 import step.core.execution.model.Execution;
 import step.core.objectenricher.ObjectEnricher;
 import step.core.objectenricher.ObjectPredicate;
+import step.core.plans.Plan;
+import step.core.repositories.TestRunStatus;
 import step.expressions.ExpressionHandler;
+import step.functions.Function;
 import step.functions.accessor.FunctionAccessor;
 import step.core.repositories.ImportResult;
 import step.functions.accessor.InMemoryFunctionAccessorImpl;
@@ -157,6 +165,87 @@ public class IsolatedPackageExecutionContextTest extends AbstractAutomationPacka
         } finally {
             sharedContext.close();
         }
+    }
+
+    @Test
+    public void dependenciesAreDeployedAndImportedInTheIsolatedContext() throws IOException {
+        manager.setLocalFileDependenciesAllowed(true);
+        File dependency = archive("shared", """
+            version: 1.4.0
+            name: shared
+            keywords:
+              - Composite:
+                  name: SharedKeyword
+                  plan:
+                    root:
+                      testCase:
+                        children:
+                          - echo:
+                              text: "shared"
+            plans:
+              - name: SharedPlan
+                root:
+                  testCase:
+                    children:
+                      - echo:
+                          text: "shared"
+            """);
+        File consumer = archive("consumer", """
+            version: 1.4.0
+            name: consumer
+            plans:
+              - name: ConsumerTestSet
+                root:
+                  testSet:
+                    children:
+                      - callPlan:
+                          plan: "SharedPlan"
+            dependencies:
+              - package: %s
+            """.formatted(dependency.getAbsolutePath().replace('\\', '/')));
+
+        IsolatedPackageExecutionContext context = repository.createIsolatedPackageExecutionContext(NO_ENRICHMENT, ALL_OBJECTS,
+            new ObjectId().toString(), new ObjectId().toString(), new AutomationPackageFile(consumer, null), false, null, "test");
+        try {
+            // The dependency is deployed in the same in-memory manager, the context returns the executed package
+            AutomationPackageManager inMemoryManager = context.getAutomationPackageManager();
+            AutomationPackage automationPackage = context.getAutomationPackage();
+            assertEquals("consumer", automationPackage.getAttribute(AbstractOrganizableObject.NAME));
+            assertEquals(2, inMemoryManager.getAllAutomationPackages(null).count());
+            String dependencyId = automationPackage.getAutomationPackageDependencyIds().get(0);
+            assertTrue(inMemoryManager.getAutomationPackageAccessor().get(dependencyId).isDependency());
+
+            // The test set lists the test case of the called dependency plan
+            List<TestRunStatus> testRuns = repository.getTestRuns(context,
+                Map.of(ArtifactRepositoryConstants.PARAM_WRAP_PLANS_INTO_TEST_SET, "false"), ALL_OBJECTS);
+            assertEquals(List.of("SharedPlan"), testRuns.stream().map(TestRunStatus::getTestplanName).toList());
+
+            // The plans, keywords and packages of the dependency are visible in the execution context
+            try (ExecutionContext executionContext = ExecutionEngine.builder().build().newExecutionContext()) {
+                executionContext.put(FunctionAccessor.class, new InMemoryFunctionAccessorImpl());
+                Plan plan = inMemoryManager.getPackagePlans(automationPackage.getId()).get(0);
+                ImportResult result = repository.importPlanForExecutionWithinAp(executionContext, new ImportResult(), plan,
+                    inMemoryManager, automationPackage, false);
+                assertTrue(String.valueOf(result.getErrors()), result.isSuccessful());
+
+                Plan dependencyPlan = executionContext.getPlanAccessor().findByAttributes(Map.of(AbstractOrganizableObject.NAME, "SharedPlan"));
+                assertTrue(AutomationPackageEntity.isDependencyEntity(dependencyPlan));
+                Function dependencyKeyword = executionContext.get(FunctionAccessor.class).findByAttributes(Map.of(AbstractOrganizableObject.NAME, "SharedKeyword"));
+                assertTrue(AutomationPackageEntity.isDependencyEntity(dependencyKeyword));
+                assertNotNull(executionContext.get(AutomationPackageAccessor.class).get(dependencyId));
+            }
+        } finally {
+            context.close();
+        }
+        assertEquals(0, listFolders(isolatedRoot).size());
+    }
+
+    private File archive(String name, String descriptor) throws IOException {
+        File directory = temporaryFolder.newFolder(name);
+        Files.writeString(new File(directory, "automation-package.yaml").toPath(), descriptor);
+        File archive = new File(temporaryFolder.getRoot(), name + ".stz");
+        FileHelper.zip(directory, archive);
+        return archive;
     }
 
     @Test

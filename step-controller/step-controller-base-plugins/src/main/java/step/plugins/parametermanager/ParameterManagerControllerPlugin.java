@@ -42,6 +42,8 @@ import step.parameter.Parameter;
 import step.parameter.ParameterManager;
 import step.plugins.encryption.EncryptionManagerDependencyPlugin;
 import step.plugins.screentemplating.*;
+import step.core.table.AutomationPackageDependencyTableFilter;
+import step.automation.packages.AutomationPackageEntity;
 
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -70,6 +72,7 @@ public class ParameterManagerControllerPlugin extends AbstractControllerPlugin {
         context.put("ParameterAccessor", parameterAccessor);
 
         context.get(TableRegistry.class).register(ENTITY_PARAMETERS, new Table<>(collection, "param-read", true)
+            .withTableFiltersFactory(AutomationPackageDependencyTableFilter.create(context))
             .withResultItemTransformer((p, s) -> ParameterManager.maskProtectedValue(p))
             .withDerivedTableFiltersFactory(lf -> {
                 Set<String> allFilterAttributes = lf.stream().map(Filters::collectFilterAttributes).flatMap(Set::stream).collect(Collectors.toSet());
@@ -84,6 +87,8 @@ public class ParameterManagerControllerPlugin extends AbstractControllerPlugin {
             Parameter.ENTITY_NAME,
             parameterAccessor,
             Parameter.class));
+        // "Export all" exports what the table shows
+        context.getEntityManager().registerExportAllFilters(Parameter.ENTITY_NAME, AutomationPackageEntity.excludeDependencyEntitiesFilter());
         context.getEntityManager().registerExportHook(new ParameterExportBiConsumer());
         context.getEntityManager().registerImportHook(new ParameterImportBiConsumer(encryptionManager));
 

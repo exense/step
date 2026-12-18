@@ -51,6 +51,11 @@ public class AutomationPackageParameterHook implements AutomationPackageHook<Par
     }
 
     @Override
+    public boolean isSupportedForDependencies() {
+        return true;
+    }
+
+    @Override
     public void onMainAutomationPackageManagerCreate(Map<String, Object> extensions) {
         extensions.put(PARAMETER_MANAGER_EXTENSION, this.parameterManager);
     }

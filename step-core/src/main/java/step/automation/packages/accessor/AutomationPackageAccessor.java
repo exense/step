@@ -18,7 +18,9 @@
  ******************************************************************************/
 package step.automation.packages.accessor;
 
+import org.bson.types.ObjectId;
 import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageDependencyInfo;
 import step.core.accessors.Accessor;
 
 import java.util.List;
@@ -27,4 +29,21 @@ public interface AutomationPackageAccessor extends Accessor<AutomationPackage> {
     List<AutomationPackage> findByAutomationPackageResource(String resourceString);
 
     List<AutomationPackage> findByLibraryResource(String resourceString);
+
+    /**
+     * Not scoped: the caller selects the one of the target project.
+     *
+     * @param dependencyInfo the identity of a dependency (package and library)
+     * @return the automation package dependencies with this identity, in all projects
+     */
+    List<AutomationPackage> findDependencies(AutomationPackageDependencyInfo dependencyInfo);
+
+    /**
+     * Not scoped, since the consumers of a dependency of a global project live in several projects.
+     *
+     * @param automationPackageDependencyId the id of an automation package dependency
+     * @return the automation packages whose {@link AutomationPackage#getAutomationPackageDependencyIds()} contain it,
+     * in all projects
+     */
+    List<AutomationPackage> findConsumersOfDependency(ObjectId automationPackageDependencyId);
 }

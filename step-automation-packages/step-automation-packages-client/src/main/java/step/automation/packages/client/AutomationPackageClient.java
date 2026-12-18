@@ -33,7 +33,7 @@ public interface AutomationPackageClient extends Closeable {
                                                                   String versionName, String activationExpr,
                                                                   Map<String, String> plansAttributes, Map<String, String> functionsAttributes,
                                                                   Map<String, String> tokenSelectionCriteria,
-                                                                  Boolean executeFunctionsLocally,
+                                                                  Boolean executeFunctionsLocally, String dependenciesProjectName,
                                                                   Boolean async, Boolean forceRefreshOfSnapshots,
                                                                   long deploymentTimeoutMs) throws AutomationPackageClientException;
 

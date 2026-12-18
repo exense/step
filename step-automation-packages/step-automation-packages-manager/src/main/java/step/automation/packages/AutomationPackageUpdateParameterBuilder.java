@@ -29,6 +29,8 @@ public class AutomationPackageUpdateParameterBuilder {
     private Map<String, String> tokenSelectionCriteria;
     private boolean executeFunctionsLocally;
     private boolean reloading = false;
+    private AutomationPackageDependencyInfo dependencyInfo;
+    private String dependenciesProjectName;
 
     public AutomationPackageUpdateParameterBuilder withAllowUpdate(boolean allowUpdate) {
         this.allowUpdate = allowUpdate;
@@ -62,6 +64,15 @@ public class AutomationPackageUpdateParameterBuilder {
 
     public AutomationPackageUpdateParameterBuilder withActivationExpression(String activationExpression) {
         this.activationExpression = activationExpression;
+        return this;
+    }
+
+    /**
+     * @param dependenciesProjectName the name of the project to deploy the dependencies in. {@code null} or blank
+     *                                for the project of the automation package
+     */
+    public AutomationPackageUpdateParameterBuilder withDependenciesProjectName(String dependenciesProjectName) {
+        this.dependenciesProjectName = (dependenciesProjectName == null || dependenciesProjectName.isBlank()) ? null : dependenciesProjectName.trim();
         return this;
     }
 
@@ -120,6 +131,16 @@ public class AutomationPackageUpdateParameterBuilder {
         return this;
     }
 
+    /**
+     * Only used by the manager to deploy an automation package dependency.
+     *
+     * @param dependencyInfo the identity of the dependency, {@code null} for a regular package
+     */
+    AutomationPackageUpdateParameterBuilder withDependencyInfo(AutomationPackageDependencyInfo dependencyInfo) {
+        this.dependencyInfo = dependencyInfo;
+        return this;
+    }
+
     public AutomationPackageUpdateParameterBuilder forRedeployPackage(ObjectHookRegistry objectHookRegistry, AutomationPackage oldPackage, AutomationPackageUpdateParameter parentParameters) {
         this.allowUpdate = true;
         this.allowCreate = false;
@@ -157,6 +178,9 @@ public class AutomationPackageUpdateParameterBuilder {
         this.tokenSelectionCriteria = oldPackage.getTokenSelectionCriteria();
         this.executeFunctionsLocally = oldPackage.getExecuteFunctionsLocally();
         this.reloading = true;
+        // Keep the dependency info, otherwise the reloaded automation package dependency becomes a regular one
+        this.dependencyInfo = oldPackage.getDependencyInfo();
+        this.dependenciesProjectName = oldPackage.getDependenciesProjectName();
         return this;
     }
 
@@ -202,7 +226,7 @@ public class AutomationPackageUpdateParameterBuilder {
         return new AutomationPackageUpdateParameter(allowUpdate, allowCreate, explicitOldId, apSource,
             apLibrarySource, versionName, activationExpression, enricher, objectPredicate, writeAccessValidator,
             async, actorUser, forceRefreshOfSnapshots, checkForSameOrigin, functionsAttributes, plansAttributes,
-            tokenSelectionCriteria, executeFunctionsLocally, reloading);
+            tokenSelectionCriteria, executeFunctionsLocally, reloading, dependencyInfo, dependenciesProjectName);
     }
 
 

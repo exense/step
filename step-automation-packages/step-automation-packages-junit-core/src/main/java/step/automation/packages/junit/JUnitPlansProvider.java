@@ -47,6 +47,8 @@ public class JUnitPlansProvider {
     public List<StepClassParserResult> getTestPlans(ExecutionEngine executionEngine) {
         try {
             AutomationPackageManager automationPackageManager = executionEngine.getExecutionEngineContext().require(AutomationPackageManager.class);
+            // Local executions accept dependencies declared with a local path
+            automationPackageManager.setLocalFileDependenciesAllowed(true);
             AutomationPackageFromClassLoaderProvider automationPackageProvider = new AutomationPackageFromClassLoaderProvider();
             AutomationPackageUpdateParameter localCreateParameters = new AutomationPackageUpdateParameterBuilder().withCreateOnly()
                 .forLocalExecution().build();

@@ -90,6 +90,18 @@ public class AutomationPackageUpdateParameter extends AutomationPackageAccessPar
      */
     public final boolean reloading;
 
+    /**
+     * The identity of the package when it is deployed for the dependencies of other automation packages, {@code null}
+     * for a regular package. Set by the manager only: an automation package dependency is never deployed directly.
+     */
+    public final AutomationPackageDependencyInfo dependencyInfo;
+
+    /**
+     * The name of the project to deploy the dependencies of the package in, {@code null} for the project of the
+     * package. All the dependencies of a package are deployed in the same project.
+     */
+    public final String dependenciesProjectName;
+
     public AutomationPackageUpdateParameter(boolean allowUpdate, boolean allowCreate, ObjectId explicitOldId,
                                             AutomationPackageFileSource apSource, AutomationPackageFileSource apLibrarySource,
                                             String versionName, String activationExpression, ObjectEnricher enricher,
@@ -97,7 +109,8 @@ public class AutomationPackageUpdateParameter extends AutomationPackageAccessPar
                                             String actorUser, boolean forceRefreshOfSnapshots, boolean checkForSameOrigin,
                                             Map<String, String> functionsAttributes, Map<String, String> plansAttributes,
                                             Map<String, String> tokenSelectionCriteria, boolean executionFunctionsLocally,
-                                            boolean reloading) {
+                                            boolean reloading, AutomationPackageDependencyInfo dependencyInfo,
+                                            String dependenciesProjectName) {
         super(enricher, objectPredicate, writeAccessValidator, actorUser);
         this.allowUpdate = allowUpdate;
         this.allowCreate = allowCreate;
@@ -114,6 +127,11 @@ public class AutomationPackageUpdateParameter extends AutomationPackageAccessPar
         this.tokenSelectionCriteria = tokenSelectionCriteria;
         this.executionFunctionsLocally = executionFunctionsLocally;
         this.reloading = reloading;
+        this.dependencyInfo = dependencyInfo;
+        if (dependenciesProjectName != null && dependenciesProjectName.isBlank()) {
+            throw new IllegalArgumentException("The project of the automation package dependencies must not be blank");
+        }
+        this.dependenciesProjectName = dependenciesProjectName;
     }
 
 

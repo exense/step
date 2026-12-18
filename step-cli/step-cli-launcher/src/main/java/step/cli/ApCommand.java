@@ -1,12 +1,11 @@
 package step.cli;
 
-import ch.exense.commons.io.FileHelper;
 import picocli.CommandLine;
 import step.agents.provisioning.local.LocalAgentProvisioningConfiguration;
 import step.automation.packages.AutomationPackageArchive;
+import step.automation.packages.AutomationPackageDirectoryArchiver;
 import step.automation.packages.AutomationPackageFromFolderProvider;
 import step.automation.packages.AutomationPackageReadingException;
-import step.automation.packages.apignore.ApIgnoreFileFilter;
 import step.cli.parameters.ApDeployParameters;
 import step.cli.parameters.ApExecuteParameters;
 import step.core.Constants;
@@ -14,7 +13,6 @@ import step.core.maven.MavenArtifactIdentifier;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -23,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static picocli.CommandLine.Option.NULL_VALUE;
@@ -69,19 +66,13 @@ public class ApCommand extends BaseCommand {
                         checkApDirectory(file);
                     }
 
-                    Function<File, Boolean> fileFilter = null;
-                    ApIgnoreFileFilter apIgnore = ApIgnoreFileFilter.of(file.toPath());
-                    if (apIgnore != null) {
-                        fileFilter = candidate -> apIgnore.accept(candidate.toPath());
-                    }
-
-                    File tempDirectory = Files.createTempDirectory("stepcli").toFile();
-                    tempDirectory.deleteOnExit();
-                    File tempFile = new File(tempDirectory, file.getName() + ".stz");
-                    tempFile.deleteOnExit();
-                    StepConsole.log.info("Preparing AP archive: {}", tempFile.getAbsolutePath());
-                    FileHelper.zip(file, tempFile, fileFilter);
-                    return tempFile;
+                    File archive = AutomationPackageDirectoryArchiver.pack(file);
+                    // The archive is in a temporary directory of its own. Registered in this order, the archive is
+                    // deleted before its directory
+                    archive.getParentFile().deleteOnExit();
+                    archive.deleteOnExit();
+                    StepConsole.log.info("Prepared AP archive: {}", archive.getAbsolutePath());
+                    return archive;
                 } else {
                     return file;
                 }
@@ -126,6 +117,7 @@ public class ApCommand extends BaseCommand {
         public static final String KEYWORDS_ATTRIBUTES = "--keywordsAttributes";
         public static final String TOKEN_SELECTION_CRITERIA = "--tokenSelectionCriteria";
         public static final String EXECUTE_KEYWORDS_ON_CONTROLLER = "--executeKeywordsOnController";
+        public static final String DEPENDENCIES_PROJECT_NAME = "--dependenciesProjectName";
 
         @CommandLine.Option(names = {"--async"}, defaultValue = "false", showDefaultValue = CommandLine.Help.Visibility.ALWAYS,
             description = "Updating an existing package while executions based on it are running will be delayed until these executions end. With this property set to true, the deployment will not wait in case of such delayed updates and will return as soon as the update has been scheduled.")
@@ -163,6 +155,10 @@ public class ApCommand extends BaseCommand {
             description = "Forces all keywords in this package to execute locally on the controller rather than on an agent. Keywords already configured individually to run locally, or that are composite keywords, will always run locally regardless of this setting.")
         protected boolean executeKeywordsOnController;
 
+        @CommandLine.Option(names = {DEPENDENCIES_PROJECT_NAME}, description = "Step Enterprise only: the project to deploy the dependencies of this package in. "
+            + "It must be the project of the package (default) or a global project. All the dependencies are deployed in the same project.")
+        protected String dependenciesProjectName;
+
         @Override
         public Integer call() throws Exception {
             super.call();
@@ -190,6 +186,7 @@ public class ApCommand extends BaseCommand {
                 .setKeywordsAttributes(keywordsAttributes)
                 .setTokenSelectionCriteria(tokenSelectionCriteria)
                 .setExecuteKeywordsOnController(executeKeywordsOnController)
+                .setDependenciesProjectName(dependenciesProjectName)
                 .setlibraryMavenArtifact(packageLibraryMavenArtifact)
                 .setManagedLibraryName(managedLibraryName)
                 .setLibraryFile(packageLibraryMavenArtifact != null || managedLibraryName != null || library == null || library.isEmpty() ? null : preparePackageLibraryFile(library));

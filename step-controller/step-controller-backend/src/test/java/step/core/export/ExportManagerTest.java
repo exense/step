@@ -32,13 +32,15 @@ import step.artefacts.handlers.FunctionLocator;
 import step.artefacts.handlers.PlanLocator;
 import step.artefacts.handlers.SelectorHelper;
 import step.attachments.FileResolver;
+import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageDependencyInfo;
 import step.automation.packages.AutomationPackageEntity;
 import step.automation.packages.AutomationPackagePlugin;
 import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.automation.packages.accessor.InMemoryAutomationPackageAccessorImpl;
+import step.core.AbstractContext;
 import step.core.Controller;
 import step.core.accessors.AbstractAccessor;
-import step.core.accessors.AbstractIdentifiableObject;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.accessors.Accessor;
 import step.core.artefacts.AbstractArtefact;
@@ -52,6 +54,7 @@ import step.core.encryption.EncryptionManagerException;
 import step.core.entities.Entity;
 import step.core.entities.EntityConstants;
 import step.core.entities.EntityManager;
+import step.core.entities.EntityReferencesMap;
 import step.core.imports.ImportConfiguration;
 import step.core.imports.ImportManager;
 import step.core.imports.ImportResult;
@@ -149,7 +152,7 @@ public class ExportManagerTest {
         resourceManager = new LocalResourceManagerImpl(new File("resources"), resourceAccessor, resourceRevisionAccessor);
 
         entityManager = createEntityManager(encryptionManager, resourceManager, parameterAccessor, planAccessor
-            , functionAccessor, resourceAccessor, resourceRevisionAccessor);
+            , functionAccessor, resourceAccessor, resourceRevisionAccessor, apAccessor);
 
         migrationManager = createMigrationManager();
     }
@@ -165,16 +168,21 @@ public class ExportManagerTest {
 
     public static EntityManager createEntityManager(EncryptionManager encryptionManager, ResourceManager resourceManager, Accessor<Parameter> parameterAccessor,
                                                     PlanAccessor planAccessor, FunctionAccessor functionAccessor,
-                                                    ResourceAccessor resourceAccessor, ResourceRevisionAccessor resourceRevisionAccessor) {
+                                                    ResourceAccessor resourceAccessor, ResourceRevisionAccessor resourceRevisionAccessor,
+                                                    AutomationPackageAccessor automationPackageAccessor) {
         EntityManager entityManager = new EntityManager();
+        // References are resolved with the automation packages, as in an execution
+        AbstractContext lookupContext = new AbstractContext() {
+        };
+        lookupContext.put(AutomationPackageAccessor.class, automationPackageAccessor);
 
         FileResolver fileResolver = new FileResolver(resourceManager);
         SelectorHelper selectorHelper = new SelectorHelper(new DynamicJsonObjectResolver(new DynamicJsonValueResolver(new ExpressionHandler())));
         FunctionLocator functionLocator = new FunctionLocator(functionAccessor, selectorHelper);
         entityManager
             .register(new Entity<>(Parameter.ENTITY_NAME, parameterAccessor, Parameter.class))
-            .register(new PlanEntity(planAccessor, new PlanLocator(planAccessor, selectorHelper), entityManager))
-            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager))
+            .register(new PlanEntity(planAccessor, new PlanLocator(planAccessor, selectorHelper), entityManager, lookupContext))
+            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager, lookupContext))
             .register(new ResourceEntity(resourceAccessor, entityManager))
             .register(new Entity<>(EntityConstants.resourceRevisions, resourceRevisionAccessor, ResourceRevision.class));
 
@@ -183,6 +191,62 @@ public class ExportManagerTest {
         entityManager.registerImportHook(new ResourceImporter(resourceManager));
         entityManager.registerImportHook(new AutomationPackagePlugin.AutomationPackageImportHook());
         return entityManager;
+    }
+
+    @Test
+    public void testExportOfAutomationPackageDependencies() throws Exception {
+        // The filters registered by PlanPlugin and FunctionControllerPlugin
+        entityManager.registerExportAllFilters(EntityConstants.plans, AutomationPackageEntity.excludeDependencyEntitiesFilter());
+        entityManager.registerExportAllFilters(EntityConstants.functions, AutomationPackageEntity.excludeDependencyEntitiesFilter());
+
+        AutomationPackage dependency = new AutomationPackage();
+        dependency.setDependencyInfo(new AutomationPackageDependencyInfo("mvn:g:a:1", null));
+        apAccessor.save(dependency);
+        AutomationPackage consumer = new AutomationPackage();
+        consumer.setAutomationPackageDependencyIds(List.of(dependency.getId().toHexString()));
+        apAccessor.save(consumer);
+
+        Function calledKeyword = saveDependencyKeyword("calledKeyword", dependency);
+        saveDependencyKeyword("uncalledKeyword", dependency);
+        Plan calledPlan = PlanBuilder.create().startBlock(sequence()).endBlock().build();
+        calledPlan.addAttribute(AbstractOrganizableObject.NAME, "calledPlan");
+        markAsDependencyEntity(calledPlan, dependency);
+        planAccessor.save(calledPlan);
+
+        // The plan of the consumer calls the keyword and the plan of its dependency by name
+        CallPlan callPlan = new CallPlan();
+        callPlan.setSelectionAttributes(new DynamicValue<>("{\"name\":\"calledPlan\"}"));
+        Plan consumerPlan = PlanBuilder.create().startBlock(sequence()).add(FunctionArtefacts.keyword("calledKeyword")).add(callPlan).endBlock().build();
+        consumerPlan.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, consumer.getId().toHexString());
+        planAccessor.save(consumerPlan);
+
+        // "Export all" exports the entities the tables show, and the dependency entities they call
+        EntityReferencesMap plansReferences = new EntityReferencesMap();
+        entityManager.getEntitiesReferences(EntityConstants.plans, dummyObjectPredicate(), true, plansReferences);
+        assertTrue(plansReferences.getRefNotFoundWarnings().isEmpty());
+        assertEquals(Set.of(consumerPlan.getId().toHexString(), calledPlan.getId().toHexString()),
+            Set.copyOf(plansReferences.getReferencesByType(EntityConstants.plans)));
+        assertEquals(List.of(calledKeyword.getId().toHexString()), plansReferences.getReferencesByType(EntityConstants.functions));
+
+        EntityReferencesMap functionsReferences = new EntityReferencesMap();
+        entityManager.getEntitiesReferences(EntityConstants.functions, dummyObjectPredicate(), true, functionsReferences);
+        // All keywords belong to the dependency: "export all" of keywords exports none of them
+        assertNull(functionsReferences.getReferencesByType(EntityConstants.functions));
+    }
+
+    private Function saveDependencyKeyword(String name, AutomationPackage dependency) throws Exception {
+        CompositeFunctionType compositeFunctionType = new CompositeFunctionType(null);
+        CompositeFunction function = compositeFunctionType.newFunction();
+        compositeFunctionType.setupFunction(function);
+        function.addAttribute(AbstractOrganizableObject.NAME, name);
+        markAsDependencyEntity(function, dependency);
+        functionAccessor.save(function);
+        return function;
+    }
+
+    private static void markAsDependencyEntity(AbstractOrganizableObject entity, AutomationPackage dependency) {
+        entity.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, dependency.getId().toHexString());
+        entity.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_DEPENDENCY, true);
     }
 
     @Test

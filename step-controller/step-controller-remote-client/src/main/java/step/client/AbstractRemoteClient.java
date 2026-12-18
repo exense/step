@@ -18,6 +18,9 @@
  ******************************************************************************/
 package step.client;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.client.ClientBuilder;
@@ -51,6 +54,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 public class AbstractRemoteClient implements Closeable {
+
+    private static final ObjectMapper ERROR_MAPPER = new ObjectMapper();
 
     private static final Logger logger = LoggerFactory.getLogger(AbstractRemoteClient.class);
 
@@ -150,6 +155,10 @@ public class AbstractRemoteClient implements Closeable {
         return b;
     }
 
+    /**
+     * The error returned by the controller services. Other fields, e.g. {@code errorDetails}, are ignored.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ControllerServiceExceptionContent {
         public String errorName;
         public String errorMessage;
@@ -183,21 +192,39 @@ public class AbstractRemoteClient implements Closeable {
                 return r;
             }
         } catch (WebApplicationException e) {
-            Response response = e.getResponse();
-            try {
-                // Try to parse the response as ControllerServiceException
-                ControllerServiceExceptionContent controllerServiceExceptionContent = response.readEntity(ControllerServiceExceptionContent.class);
-                throw new ControllerServiceException(controllerServiceExceptionContent);
-            } catch (Exception e2) {
-                // Fallback to string
-                String errorMessage = response.readEntity(String.class);
-                if (errorMessage == null || errorMessage.isEmpty()) {
-                    // for 401 the response is empty and in this case error message has to be taken from the exception
-                    errorMessage = e.getMessage();
-                }
-                throw new ControllerClientException("Error while calling controller " +
-                    credentials.getServerUrl() + ". The server returned following error: " + errorMessage, e);
+            String body = readBody(e.getResponse());
+            ControllerServiceExceptionContent content = parseControllerServiceException(body);
+            if (content != null) {
+                throw new ControllerServiceException(content);
             }
+            // For a 401, the body is empty: the error message is the one of the exception
+            String errorMessage = (body == null || body.isEmpty()) ? e.getMessage() : body;
+            throw new ControllerClientException("Error while calling controller " +
+                credentials.getServerUrl() + ". The server returned following error: " + errorMessage, e);
+        }
+    }
+
+    private static String readBody(Response response) {
+        try {
+            return response.readEntity(String.class);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * @param body the body of an error response, possibly {@code null}
+     * @return the error of a controller service, {@code null} if the body is not one
+     */
+    static ControllerServiceExceptionContent parseControllerServiceException(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            ControllerServiceExceptionContent content = ERROR_MAPPER.readValue(body, ControllerServiceExceptionContent.class);
+            return (content != null && content.errorMessage != null) ? content : null;
+        } catch (JsonProcessingException e) {
+            return null;
         }
     }
 

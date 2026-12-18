@@ -18,7 +18,9 @@
  ******************************************************************************/
 package step.automation.packages.accessor;
 
+import org.bson.types.ObjectId;
 import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageDependencyInfo;
 import step.core.accessors.Accessor;
 import step.core.accessors.LayeredAccessor;
 
@@ -54,6 +56,18 @@ public class LayeredAutomationPackageAccessor extends LayeredAccessor<Automation
     @Override
     public List<AutomationPackage> findByLibraryResource(String resourceString) {
         return layeredStreamMerge(accessor -> ((AutomationPackageAccessor) accessor).findByLibraryResource(resourceString).stream())
+            .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<AutomationPackage> findDependencies(AutomationPackageDependencyInfo dependencyInfo) {
+        return layeredStreamMerge(accessor -> ((AutomationPackageAccessor) accessor).findDependencies(dependencyInfo).stream())
+            .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<AutomationPackage> findConsumersOfDependency(ObjectId automationPackageDependencyId) {
+        return layeredStreamMerge(accessor -> ((AutomationPackageAccessor) accessor).findConsumersOfDependency(automationPackageDependencyId).stream())
             .collect(Collectors.toList());
     }
 }

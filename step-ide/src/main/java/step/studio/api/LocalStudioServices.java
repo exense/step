@@ -3,9 +3,12 @@ package step.studio.api;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.PostConstruct;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
@@ -17,10 +20,14 @@ import step.automation.packages.AutomationPackageUpgradeRequiredException;
 import step.core.deployment.AbstractStepServices;
 import step.core.deployment.ControllerServiceException;
 import step.studio.LocalStudioModel;
+import step.studio.StudioDependency;
+import step.studio.StudioUserState;
 import step.studio.exceptions.FileExistsException;
 import step.studio.exceptions.InvalidRequestException;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Path("/local/studio")
 @Tag(name = "Studio")
@@ -134,6 +141,115 @@ public class LocalStudioServices extends AbstractStepServices {
             return null;
         }
         return new AutomationPackageDescriptor(dir.toString(), model().getCurrentAutomationPackageName(), model().getCurrentAutomationPackageWarnings());
+    }
+
+    /**
+     * @return the automation packages opened recently, the last one first
+     */
+    @GET
+    @Path("ap/recent")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<AutomationPackageDescriptor> getRecentAPs() {
+        StudioUserState userState = model().getUserState();
+        if (userState == null) {
+            return List.of();
+        }
+        return userState.getRecentAutomationPackages().stream()
+            .map(recent -> new AutomationPackageDescriptor(recent.directory(), recent.name(), List.of()))
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * A dependency to add to the open automation package, or to replace one of its dependencies with.
+     *
+     * @param packageReference the package: Maven coordinates (short form or Maven dependency snippet) or a local path
+     * @param libraryReference the library, {@code null} or blank for none
+     */
+    public record StudioDependencyRequest(String packageReference, String libraryReference) {
+    }
+
+    /**
+     * @return the dependencies declared by the open automation package, in declaration order, with the result of
+     * their deployment
+     */
+    @GET
+    @Path("ap/dependencies")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<StudioDependency> getDependencies() {
+        try {
+            // Not List.copyOf: the services fail to serialize immutable lists
+            return new ArrayList<>(model().getCurrentAutomationPackageDependencies());
+        } catch (IllegalStateException e) {
+            throw error(e.getMessage(), Response.Status.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Adds a dependency to the descriptor of the open automation package, and deploys the dependencies again.
+     *
+     * @return the dependencies of the open automation package, see {@link #getDependencies()}
+     */
+    @POST
+    @Path("ap/dependencies")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<StudioDependency> addDependency(StudioDependencyRequest request) {
+        StudioDependencyRequest dependency = requireDependency(request);
+        return changeDependencies(() -> model().addDependency(dependency.packageReference(), dependency.libraryReference()));
+    }
+
+    /**
+     * Replaces a dependency of the descriptor of the open automation package, and deploys the dependencies again.
+     *
+     * @param index the position of the dependency, see {@link StudioDependency#index()}
+     * @return the dependencies of the open automation package, see {@link #getDependencies()}
+     */
+    @PUT
+    @Path("ap/dependencies/{index}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<StudioDependency> replaceDependency(@PathParam("index") int index, StudioDependencyRequest request) {
+        StudioDependencyRequest dependency = requireDependency(request);
+        return changeDependencies(() -> model().replaceDependency(index, dependency.packageReference(), dependency.libraryReference()));
+    }
+
+    /**
+     * Removes a dependency from the descriptor of the open automation package, and deploys the dependencies again.
+     *
+     * @param index the position of the dependency, see {@link StudioDependency#index()}
+     * @return the dependencies of the open automation package, see {@link #getDependencies()}
+     */
+    @DELETE
+    @Path("ap/dependencies/{index}")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<StudioDependency> removeDependency(@PathParam("index") int index) {
+        return changeDependencies(() -> model().removeDependency(index));
+    }
+
+    private static StudioDependencyRequest requireDependency(StudioDependencyRequest request) {
+        if (request == null || request.packageReference() == null || request.packageReference().isBlank()) {
+            throw error("The package of the dependency must not be empty", Response.Status.BAD_REQUEST);
+        }
+        return request;
+    }
+
+    /**
+     * A change of the dependencies of the open automation package
+     */
+    private interface DependencyChange {
+        void apply() throws Exception;
+    }
+
+    private List<StudioDependency> changeDependencies(DependencyChange change) {
+        try {
+            change.apply();
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw error(e.getMessage(), Response.Status.BAD_REQUEST);
+        } catch (Exception e) {
+            logger.error("Unable to change the dependencies of the open automation package", e);
+            throw error(e.getMessage(), Response.Status.INTERNAL_SERVER_ERROR, e);
+        }
+        return getDependencies();
     }
 
     @POST

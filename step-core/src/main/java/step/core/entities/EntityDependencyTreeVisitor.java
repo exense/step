@@ -57,6 +57,7 @@ public class EntityDependencyTreeVisitor {
 
     public void visitSingleObject(Object object, EntityTreeVisitor visitor, Set<String> messageCollector) {
         EntityTreeVisitorContext context = new EntityTreeVisitorContext(objectPredicate, VISIT_MODE.SINGLE, visitor);
+        context.visitedEntity = object;
         resolveEntityDependencies(object, context);
     }
 
@@ -66,6 +67,7 @@ public class EntityDependencyTreeVisitor {
         private final ObjectPredicate objectPredicate;
         private final EntityTreeVisitor visitor;
         private final Map<String, Object> stack = new HashMap<>();
+        private Object visitedEntity;
 
         public EntityTreeVisitorContext(ObjectPredicate objectPredicate, VISIT_MODE visitMode, EntityTreeVisitor visitor) {
             super();
@@ -98,6 +100,14 @@ public class EntityDependencyTreeVisitor {
 
         public VISIT_MODE getVisitMode() {
             return visitMode;
+        }
+
+        /**
+         * @return the entity whose references are being resolved, e.g. the plan containing the visited artefact.
+         * {@code null} before the first entity is visited
+         */
+        public Object getVisitedEntity() {
+            return visitedEntity;
         }
 
         protected Map<String, Object> getStack() {
@@ -137,7 +147,14 @@ public class EntityDependencyTreeVisitor {
                 visitor.onWarning(warning);
             } else {
                 visitor.onResolvedEntity(entityName, entityId, entity);
-                resolveEntityDependencies(entity, context);
+                // A recursive visit enters the referenced entity and comes back to the current one afterwards
+                Object previousVisitedEntity = context.visitedEntity;
+                context.visitedEntity = entity;
+                try {
+                    resolveEntityDependencies(entity, context);
+                } finally {
+                    context.visitedEntity = previousVisitedEntity;
+                }
             }
             stack.remove(entityId);
         }

@@ -128,12 +128,12 @@ public class GlobalContextBuilder {
         context.getEntityManager()
             .register(new Entity<Execution, ExecutionAccessor>(EntityConstants.executions,
                 context.getExecutionAccessor(), Execution.class))
-            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager))
+            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager, context))
             .register(new Entity<ReportNode, ReportNodeAccessor>(EntityConstants.reports, context.getReportAccessor(),
                 ReportNode.class))
             .register(new ScheduleEntity(context.getScheduleAccessor(), ExecutiontTaskParameters.class, entityManager))
             .register(new Entity<User, UserAccessor>(EntityConstants.users, context.getUserAccessor(), User.class))
-            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager))
+            .register(new FunctionEntity(functionAccessor, functionLocator, entityManager, context))
             .register(new ResourceEntity(resourceAccessor, entityManager))
             .register(new Entity<ResourceRevision, ResourceRevisionAccessor>(EntityConstants.resourceRevisions,
                 resourceRevisionAccessor, ResourceRevision.class));

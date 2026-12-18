@@ -28,6 +28,7 @@ import step.automation.packages.yaml.AutomationPackageDescriptorReader;
 import step.automation.packages.yaml.AutomationPackageYamlFragmentManager;
 import step.automation.packages.yaml.model.AutomationPackageDescriptorYaml;
 import step.automation.packages.yaml.model.AutomationPackageFragmentYaml;
+import step.automation.packages.yaml.model.YamlAutomationPackageDependency;
 import step.core.plans.Plan;
 import step.core.yaml.YamlMetadata;
 import step.core.yaml.deserialization.PatchableYamlList;
@@ -136,6 +137,7 @@ public abstract class AutomationPackageReader<T extends AutomationPackageArchive
         res.setName(resolveUniqueName(baseName, apVersion));
         if (descriptor != null) {
             res.setMetadata(descriptor.getMetadata());
+            res.setDependencies(readDependencies(descriptor));
         }
 
         if (scanAnnotations) {
@@ -147,6 +149,18 @@ public abstract class AutomationPackageReader<T extends AutomationPackageArchive
             fillAutomationPackageWithImportedFragments(res, descriptor, archive, new HashSet<>());
         }
         return res;
+    }
+
+    private List<AutomationPackageDependencyDeclaration> readDependencies(AutomationPackageDescriptorYaml descriptor) throws AutomationPackageReadingException {
+        List<AutomationPackageDependencyDeclaration> dependencies = new ArrayList<>();
+        for (YamlAutomationPackageDependency yamlDependency : descriptor.getDependencies()) {
+            try {
+                dependencies.add(yamlDependency.toDeclaration());
+            } catch (IllegalArgumentException e) {
+                throw new AutomationPackageReadingException("Invalid dependency in the automation package descriptor: " + e.getMessage(), e);
+            }
+        }
+        return dependencies;
     }
 
     private String resolveName(AutomationPackageDescriptorYaml descriptor, T archive) throws AutomationPackageReadingException {

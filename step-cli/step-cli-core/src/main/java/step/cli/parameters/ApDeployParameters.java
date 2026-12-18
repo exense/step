@@ -12,6 +12,7 @@ public class ApDeployParameters extends ApParameters<ApDeployParameters> {
     private Map<String, String> keywordsAttributes;
     private Map<String, String> tokenSelectionCriteria;
     private Boolean executeKeywordsOnController;
+    private String dependenciesProjectName;
 
     public Boolean getAsync() {
         return async;
@@ -98,6 +99,19 @@ public class ApDeployParameters extends ApParameters<ApDeployParameters> {
 
     public ApDeployParameters setExecuteKeywordsOnController(Boolean executeKeywordsOnController) {
         this.executeKeywordsOnController = executeKeywordsOnController;
+        return this;
+    }
+
+    /**
+     * @return the name of the project to deploy the dependencies of the package in, {@code null} for the project of
+     * the package
+     */
+    public String getDependenciesProjectName() {
+        return dependenciesProjectName;
+    }
+
+    public ApDeployParameters setDependenciesProjectName(String dependenciesProjectName) {
+        this.dependenciesProjectName = dependenciesProjectName;
         return this;
     }
 

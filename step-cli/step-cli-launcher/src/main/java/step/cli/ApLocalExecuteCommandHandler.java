@@ -95,6 +95,8 @@ public class ApLocalExecuteCommandHandler {
              ExecutionEngine executionEngine = buildExecutionEngine(localAgents, localReports.openLiveReportOutputs(),
                  attachmentExporter, liveReportingServer)) {
             AutomationPackageManager automationPackageManager = executionEngine.getExecutionEngineContext().require(AutomationPackageManager.class);
+            // Local executions accept dependencies declared with a local path
+            automationPackageManager.setLocalFileDependenciesAllowed(true);
 
             InputStream libFileInputStream = null;
             try (InputStream is = new FileInputStream(apFile)) {

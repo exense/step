@@ -103,7 +103,12 @@ public class ParameterManagerPlugin extends AbstractExecutionEnginePlugin {
         // Resolve the active parameters
         Map<String, Object> contextBindings = ExecutionContextBindings.get(context);
         ObjectPredicate objectPredicate = context.getObjectPredicate();
-        Map<String, Parameter> allParameters = getParameterManagerFromContext(context).getAllParameters(contextBindings, objectPredicate);
+        // At execution start, the current automation package is the one of the executed plan. Only its dependencies
+        // provide parameters, for the whole execution
+        String automationPackageId = (String) contextBindings.get(ExecutionContextBindings.BINDING_AP);
+        List<String> dependencyPackageIds = getDependencyPackageIds(contextBindings);
+        Map<String, Parameter> allParameters = getParameterManagerFromContext(context).getAllParameters(contextBindings, objectPredicate,
+            automationPackageId, dependencyPackageIds);
 
         // Add all the active parameters to the execution parameter map of the Execution object
         buildExecutionParametersMapAndUpdateExecution(context, allParameters);
@@ -138,6 +143,12 @@ public class ParameterManagerPlugin extends AbstractExecutionEnginePlugin {
                     attributes.get(Function.APPLICATION));
             }
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> getDependencyPackageIds(Map<String, Object> contextBindings) {
+        Object dependencyPackageIds = contextBindings.get(ExecutionContextBindings.BINDING_AP_DEPENDENCIES);
+        return (dependencyPackageIds instanceof List) ? (List<String>) dependencyPackageIds : List.of();
     }
 
     protected ParameterManager getParameterManagerFromContext(ExecutionContext executionContext) {

@@ -36,6 +36,7 @@ import step.plugins.node.automation.YamlNodeFunction;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -276,6 +277,49 @@ public class AutomationPackageReaderTest {
         Assert.assertTrue("Temp folder cannot be removed", FileHelper.deleteFolder(tempFolder));
     }
 
+
+    @Test
+    public void testReadDependencies() throws IOException, AutomationPackageReadingException {
+        File apFolder = FileHelper.createTempFolder();
+        try {
+            Files.writeString(new File(apFolder, "automation-package.yaml").toPath(), """
+                version: 1.4.0
+                name: consumer
+                dependencies:
+                  - package: mvn:ch.exense.examples:shared-keywords:1.2.0
+                    library: mvn:ch.exense.examples:shared-libs:1.0.0
+                  - package: ../local-keywords
+                """);
+
+            AutomationPackageContent content = readAutomationPackageFromJarFile(apFolder, null, null);
+
+            assertEquals(List.of(
+                new AutomationPackageDependencyDeclaration("mvn:ch.exense.examples:shared-keywords:1.2.0", "mvn:ch.exense.examples:shared-libs:1.0.0"),
+                new AutomationPackageDependencyDeclaration("../local-keywords", null)
+            ), content.getDependencies());
+        } finally {
+            FileHelper.deleteFolder(apFolder);
+        }
+    }
+
+    @Test
+    public void testReadInvalidDependency() throws IOException {
+        File apFolder = FileHelper.createTempFolder();
+        try {
+            Files.writeString(new File(apFolder, "automation-package.yaml").toPath(), """
+                version: 1.4.0
+                name: consumer
+                dependencies:
+                  - package: mvn:ch.exense.examples:shared-keywords
+                """);
+
+            AutomationPackageReadingException e = assertThrows(AutomationPackageReadingException.class,
+                () -> readAutomationPackageFromJarFile(apFolder, null, null));
+            assertTrue(e.getMessage(), e.getMessage().startsWith("Invalid dependency in the automation package descriptor: Invalid Maven coordinates"));
+        } finally {
+            FileHelper.deleteFolder(apFolder);
+        }
+    }
 
     /**
      * Convenient method for test

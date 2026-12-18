@@ -57,7 +57,7 @@ public class DeployAutomationPackageTool extends AbstractCliTool<ApDeployParamet
                     parameters.getVersionName(), parameters.getActivationExpression(),
                     parameters.getPlansAttributes(), parameters.getKeywordsAttributes(),
                     parameters.getTokenSelectionCriteria(), parameters.getExecuteKeywordsOnController(),
-                    parameters.getAsync(), parameters.getForceRefreshOfSnapshots(),
+                    parameters.getDependenciesProjectName(), parameters.getAsync(), parameters.getForceRefreshOfSnapshots(),
                     deploymentTimeoutSeconds * 1000L
                 );
 

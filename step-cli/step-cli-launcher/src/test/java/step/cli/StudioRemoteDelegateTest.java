@@ -65,6 +65,7 @@ public class StudioRemoteDelegateTest {
         assertEquals(Map.of("keywordKey1", "defaultKeywordValue1"), deploy.keywordsAttributes());
         assertEquals(Map.of("os", "linux"), deploy.tokenSelectionCriteria());
         assertEquals(Boolean.TRUE, deploy.executeKeywordsOnController());
+        assertEquals("Common", deploy.dependenciesProjectName());
         // Not configured, so the default of the CLI option applies
         assertEquals(Integer.valueOf(300), deploy.deploymentTimeout());
         assertEquals(Boolean.FALSE, deploy.async());
@@ -75,12 +76,13 @@ public class StudioRemoteDelegateTest {
         StudioRemoteDelegate delegate = delegateWith(resource("customCli.properties"), resource("customCli2.properties"));
         RemoteDeploymentRequest request = new RemoteDeploymentRequest(
             new StepConnectionInfo(null, "otherProject", null, null),
-            null, null, "v2", null, null, null, null, null, null, null);
+            null, null, "v2", null, null, null, null, null, null, null, "Common");
 
         ApCommand.ApDeployCommand command = delegate.prepareDeploy(AP_DIRECTORY, request);
 
         assertEquals("otherProject", command.stepProjectName);
         assertEquals("v2", command.versionName);
+        assertEquals("Common", command.dependenciesProjectName);
         // Left untouched by the request, so still coming from the configuration files
         assertEquals("http://localhost:8081", command.stepUrl);
         assertEquals("abc", command.authToken);
@@ -139,7 +141,7 @@ public class StudioRemoteDelegateTest {
 
         RemoteDeploymentRequest tokenWithoutProject = new RemoteDeploymentRequest(
             new StepConnectionInfo("http://localhost:8080", null, "abc", null),
-            null, null, null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null, null);
         InvalidRequestException missingProject = assertThrows(InvalidRequestException.class,
             () -> delegate.deploy(AP_DIRECTORY, tokenWithoutProject));
         assertTrue(missingProject.getMessage(),

@@ -25,6 +25,7 @@ import step.core.artefacts.handlers.ArtefactHandler;
 import step.core.artefacts.reports.ParentSource;
 import step.core.artefacts.reports.ReportNode;
 import step.core.artefacts.reports.ReportNodeStatus;
+import step.core.execution.AutomationPackageExecutionScope;
 import step.core.execution.ExecutionContext;
 import step.core.functions.ArtefactFunction;
 import step.core.reports.Error;
@@ -93,6 +94,7 @@ public class ArtefactFunctionHandler extends JsonBasedFunctionHandler {
             artefact = executionContext.getDynamicBeanResolver().cloneDynamicValues(artefact);
 
             VariablesManager variablesManager = executionContext.getVariablesManager();
+            AutomationPackageExecutionScope.enter(executionContext, parentNode, function);
             variablesManager.putVariable(parentNode, ArtefactHandler.ARTEFACT_PATH, artefactPath);
             variablesManager.putVariable(parentNode, INPUT, input.getPayload());
             variablesManager.putVariable(parentNode, VariableType.IMMUTABLE, OUTPUT, output);

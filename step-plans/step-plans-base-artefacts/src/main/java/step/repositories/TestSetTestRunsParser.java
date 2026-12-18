@@ -36,6 +36,7 @@ import step.expressions.ExpressionHandler;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Performs a very basic parsing of the artefact tree of a plan to get the list of test cases referenced
@@ -56,13 +57,21 @@ public class TestSetTestRunsParser {
     }
 
     public List<TestRunStatus> getTestRuns(Plan plan, ObjectPredicate objectPredicate) {
+        return getTestRuns(plan, objectPredicate, null);
+    }
+
+    /**
+     * @param bindings the bindings used to select the called plans, {@code null} for none. They can name the
+     *                 automation package of the plan and its dependencies (see {@code ExecutionContextBindings})
+     */
+    public List<TestRunStatus> getTestRuns(Plan plan, ObjectPredicate objectPredicate, Map<String, Object> bindings) {
         List<TestRunStatus> testRuns = new ArrayList<>();
         if (isTestSet(plan)) {
             plan.getRoot().getChildren().forEach(child -> {
                 if (child instanceof TestCase) {
                     testRuns.add(toTestRunStatus(child));
                 } else if (child instanceof CallPlan) {
-                    Plan referencedPlan = planLocator.selectPlan((CallPlan) child, objectPredicate, null);
+                    Plan referencedPlan = planLocator.selectPlan((CallPlan) child, objectPredicate, bindings);
                     if (referencedPlan != null && referencedPlan.getRoot() instanceof TestCase) {
                         testRuns.add(toTestRunStatus(referencedPlan.getRoot()));
                     }

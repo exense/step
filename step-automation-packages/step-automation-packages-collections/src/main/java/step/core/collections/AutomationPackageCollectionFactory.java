@@ -59,6 +59,19 @@ public class AutomationPackageCollectionFactory implements CollectionFactory {
         });
     }
 
+    /**
+     * Adds read-only entities to a collection of the automation package, see
+     * {@link AutomationPackageCollection#addReadOnlyEntities}.
+     *
+     * @param name        the name of the collection
+     * @param entityClass the class of its entities
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends AbstractOrganizableObject> void addReadOnlyEntities(String name, Class<T> entityClass, Iterable<? extends T> entities, String reason) {
+        Collection<T> collection = getCollection(name, entityClass);
+        ((AutomationPackageCollection<T, T>) collection).addReadOnlyEntities(entities, reason);
+    }
+
     @SuppressWarnings("rawtypes")
     @Override
     public Collection<EntityVersion> getVersionedCollection(String name) {

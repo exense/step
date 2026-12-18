@@ -57,7 +57,7 @@ public class MavenArtifactDownloader {
             throw new AutomationPackageManagerException("Maven local file repository is not resolved");
         }
         return new MavenArtifactClient(mavenConfig.getMavenSettingsXml(), mavenConfig.getLocalFileRepository(),
-            mavenConfig.getMaxAge(), mavenConfig.getCleanupFrequency());
+            mavenConfig.getMaxAge(), mavenConfig.getCleanupFrequency(), mavenConfig.isCommandLineDefaults());
     }
 
     public static SnapshotMetadata fetchSnapshotMetadata(AutomationPackageMavenConfig mavenConfig, MavenArtifactIdentifier mavenArtifactIdentifier, Long existingSnapshotTimestamp) throws AutomationPackageReadingException {

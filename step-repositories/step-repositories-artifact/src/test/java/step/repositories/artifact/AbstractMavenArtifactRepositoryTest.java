@@ -86,7 +86,7 @@ public abstract class AbstractMavenArtifactRepositoryTest {
         FunctionTypeRegistry functionTypeRegistry = prepareTestFunctionTypeRegistry();
         InMemoryFunctionAccessorImpl functionAccessor = new InMemoryFunctionAccessorImpl();
         LocalResourceManagerImpl resourceManager = new LocalResourceManagerImpl();
-        this.apManager = AutomationPackageManager.createLocalAutomationPackageManager(functionTypeRegistry, functionAccessor, new InMemoryPlanAccessor(), resourceManager, automationPackageReaderRegistry, hookRegistry);
+        this.apManager = AutomationPackageManager.createLocalAutomationPackageManager(functionTypeRegistry, functionAccessor, new InMemoryPlanAccessor(), resourceManager, automationPackageReaderRegistry, hookRegistry, null);
         artifactRepository = new MavenArtifactRepository(apManager, functionTypeRegistry, functionAccessor, null, configuration, controllerSettingAccessor, resourceManager, new ExpressionHandler());
 
         // mock the context, which is normally prepared via FunctionPlugin

@@ -50,6 +50,7 @@ import org.glassfish.jersey.media.multipart.FormDataParam;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import step.attachments.FileResolver;
+import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.automation.packages.execution.AutomationPackageExecutor;
 import step.controller.services.async.AsyncTaskStatus;
 import step.core.access.User;
@@ -80,6 +81,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 @Path("/automation-packages")
 @Tag(name = "Automation packages")
@@ -91,6 +93,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     public static final String FUNCTIONS_ATTRIBUTES = "functionsAttributes";
     public static final String TOKEN_SELECTION_CRITERIA = "tokenSelectionCriteria";
     public static final String EXECUTE_FUNCTIONS_LOCALLY = "executeFunctionsLocally";
+    public static final String DEPENDENCIES_PROJECT_NAME = "dependenciesProjectName";
     protected AutomationPackageManager automationPackageManager;
     protected AutomationPackageExecutor automationPackageExecutor;
     protected TableService tableService;
@@ -115,6 +118,32 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     public AutomationPackage getAutomationPackage(@PathParam("id") String id) {
         try {
             return automationPackageManager.getAutomatonPackageById(new ObjectId(id), getObjectPredicate());
+        } catch (Exception e) {
+            throw new ControllerServiceException(e.getMessage());
+        }
+    }
+
+    @Operation(description = "Returns the dependencies of the given automation package, in declaration order.")
+    @GET
+    @Path("/{id}/dependencies")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secured(right = "automation-package-read")
+    public List<AutomationPackage> getAutomationPackageDependencies(@PathParam("id") String id) {
+        try {
+            return automationPackageManager.getDependencies(new ObjectId(id), getObjectPredicate());
+        } catch (Exception e) {
+            throw new ControllerServiceException(e.getMessage());
+        }
+    }
+
+    @Operation(description = "Returns the automation packages that declare the given automation package dependency.")
+    @GET
+    @Path("/{id}/consumers")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Secured(right = "automation-package-read")
+    public List<AutomationPackage> getAutomationPackageConsumers(@PathParam("id") String id) {
+        try {
+            return automationPackageManager.getConsumers(new ObjectId(id), getObjectPredicate());
         } catch (Exception e) {
             throw new ControllerServiceException(e.getMessage());
         }
@@ -207,6 +236,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
      * @param functionsAttributesAsString    Serialized Map of function attributes
      * @param tokenSelectionCriteriaAsString Serialized Map of functions token selection criteria
      * @param executeFunctionsLocally        whether functions should be executed locally
+     * @param dependenciesProjectName        the project to deploy the dependencies in, empty for the project of the package
      * @return the ID of the created AP
      */
     @POST
@@ -228,7 +258,8 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
                                                                  @FormDataParam(PLANS_ATTRIBUTES) String plansAttributesAsString,
                                                                  @FormDataParam(FUNCTIONS_ATTRIBUTES) String functionsAttributesAsString,
                                                                  @FormDataParam(TOKEN_SELECTION_CRITERIA) String tokenSelectionCriteriaAsString,
-                                                                 @FormDataParam(EXECUTE_FUNCTIONS_LOCALLY) boolean executeFunctionsLocally) {
+                                                                 @FormDataParam(EXECUTE_FUNCTIONS_LOCALLY) boolean executeFunctionsLocally,
+                                                                 @FormDataParam(DEPENDENCIES_PROJECT_NAME) String dependenciesProjectName) {
         try {
             ParsedRequestParameters parsedRequestParameters = getParsedRequestParameters(automationPackageInputStream, fileDetail,
                 apMavenSnippet, apLibraryInputStream, apLibraryFileDetail, apLibraryMavenSnippet, apResourceId, apLibraryResourceId,
@@ -241,6 +272,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
                 .withVersionName(apVersion).withActivationExpression(activationExpression)
                 .withPlansAttributes(parsedRequestParameters.plansAttributes).withFunctionsAttributes(parsedRequestParameters.functionsAttributes)
                 .withTokenSelectionCriteria(parsedRequestParameters.tokenSelectionCriteria).withExecuteFunctionsLocally(executeFunctionsLocally)
+                .withDependenciesProjectName(dependenciesProjectName)
                 .build();
             AutomationPackageUpdateResult result = automationPackageManager.createOrUpdateAutomationPackage(parameters);
             ObjectId id = result.getId();
@@ -368,7 +400,8 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
                                                                  @FormDataParam(PLANS_ATTRIBUTES) String plansAttributesAsString,
                                                                  @FormDataParam(FUNCTIONS_ATTRIBUTES) String functionsAttributesAsString,
                                                                  @FormDataParam(TOKEN_SELECTION_CRITERIA) String tokenSelectionCriteriaAsString,
-                                                                 @FormDataParam(EXECUTE_FUNCTIONS_LOCALLY) boolean executeFunctionsLocally) {
+                                                                 @FormDataParam(EXECUTE_FUNCTIONS_LOCALLY) boolean executeFunctionsLocally,
+                                                                 @FormDataParam(DEPENDENCIES_PROJECT_NAME) String dependenciesProjectName) {
         try {
             checkAutomationPackageAcceptable(id);
             ParsedRequestParameters parsedRequestParameters = getParsedRequestParameters(uploadedInputStream, fileDetail, apMavenSnippet, apLibraryInputStream, apLibraryFileDetail,
@@ -380,6 +413,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
                 .withAsync(async).withForceRefreshOfSnapshots(forceRefreshOfSnapshots)
                 .withPlansAttributes(parsedRequestParameters.plansAttributes).withFunctionsAttributes(parsedRequestParameters.functionsAttributes)
                 .withTokenSelectionCriteria(parsedRequestParameters.tokenSelectionCriteria).withExecuteFunctionsLocally(executeFunctionsLocally)
+                .withDependenciesProjectName(dependenciesProjectName)
                 .build();
             AutomationPackageUpdateResult result = automationPackageManager.createOrUpdateAutomationPackage(updateParameters);
             auditLog("update", result.getId());
@@ -478,6 +512,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
                                                     @FormDataParam(FUNCTIONS_ATTRIBUTES) String functionsAttributesAsString,
                                                     @FormDataParam(TOKEN_SELECTION_CRITERIA) String tokenSelectionCriteriaAsString,
                                                     @FormDataParam(EXECUTE_FUNCTIONS_LOCALLY) boolean executeFunctionsLocally,
+                                                    @FormDataParam(DEPENDENCIES_PROJECT_NAME) String dependenciesProjectName,
                                                     @DefaultValue("false") @FormDataParam("asyncDeployment") boolean asyncDeployment) {
         // In the asynchronous case, the uploaded streams have to be buffered into temp files *on the request thread*.
         // This is required because the multipart input streams are bound to the HTTP request and would be closed by the
@@ -501,7 +536,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
                 // multipart streams are still open on the request thread, so no buffering is needed) and return the
                 // result directly. The 'finally' below cleans up since taskScheduled stays false.
                 AutomationPackageUpdateResult result = deployAutomationPackage(parsedRequestParameters, async, apVersion,
-                    activationExpression, forceRefreshOfSnapshots, executeFunctionsLocally);
+                    activationExpression, forceRefreshOfSnapshots, executeFunctionsLocally, dependenciesProjectName);
                 return Response.ok(result).build();
             }
 
@@ -512,7 +547,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
                 try {
                     logger.info("Starting the automation package deployment (task id: {})", h.getId());
                     AutomationPackageUpdateResult result = deployAutomationPackage(parsedRequestParameters, async, apVersion,
-                        activationExpression, forceRefreshOfSnapshots, executeFunctionsLocally);
+                        activationExpression, forceRefreshOfSnapshots, executeFunctionsLocally, dependenciesProjectName);
                     logger.info("Completed the automation package deployment (task id: {})", h.getId());
                     return result;
                 } finally {
@@ -537,13 +572,15 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
 
     private AutomationPackageUpdateResult deployAutomationPackage(ParsedRequestParameters parsedRequestParameters, boolean async,
                                                                   String apVersion, String activationExpression,
-                                                                  boolean forceRefreshOfSnapshots, boolean executeFunctionsLocally) {
+                                                                  boolean forceRefreshOfSnapshots, boolean executeFunctionsLocally,
+                                                                  String dependenciesProjectName) {
         AutomationPackageUpdateParameter updateParameters = getAutomationPackageUpdateParameterBuilder()
             .withApSource(parsedRequestParameters.apFileSource).withApLibrarySource(parsedRequestParameters.apLibrarySource)
             .withVersionName(apVersion).withActivationExpression(activationExpression)
             .withAsync(async).withForceRefreshOfSnapshots(forceRefreshOfSnapshots)
             .withPlansAttributes(parsedRequestParameters.plansAttributes).withFunctionsAttributes(parsedRequestParameters.functionsAttributes)
             .withTokenSelectionCriteria(parsedRequestParameters.tokenSelectionCriteria).withExecuteFunctionsLocally(executeFunctionsLocally)
+            .withDependenciesProjectName(dependenciesProjectName)
             .build();
         AutomationPackageUpdateResult result = automationPackageManager.createOrUpdateAutomationPackage(updateParameters);
         auditLog("create-or-update", result.getId());
@@ -647,11 +684,33 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     @GET
     @Path("{id}/entities")
     @Produces(MediaType.APPLICATION_JSON)
+    @Secured(right = "automation-package-read")
     public Map<String, List<? extends AbstractOrganizableObject>> listEntities(@PathParam("id") String id) {
         try {
-            return automationPackageManager.getAllEntities(new ObjectId(id));
+            ObjectId automationPackageId = new ObjectId(id);
+            // Fails if the automation package is not readable, e.g. belongs to another project
+            automationPackageManager.getAutomationPackageById(automationPackageId, getObjectPredicate());
+            return automationPackageManager.getAllEntities(automationPackageId);
         } catch (AutomationPackageManagerException e) {
             throw new ControllerServiceException(e.getMessage());
+        }
+    }
+
+    /**
+     * Removes the automation package dependencies from the targets of a bulk operation. They are managed through the
+     * automation packages declaring them.
+     */
+    private void excludeDependencies(TableBulkOperationRequest request) {
+        // Without table parameters, the table filter hides the automation package dependencies
+        request.setTableParameters(null);
+        if (request.getIds() != null) {
+            AutomationPackageAccessor automationPackageAccessor = automationPackageManager.getAutomationPackageAccessor();
+            request.setIds(request.getIds().stream()
+                .filter(id -> {
+                    AutomationPackage automationPackage = ObjectId.isValid(id) ? automationPackageAccessor.get(id) : null;
+                    return automationPackage == null || !automationPackage.isDependency();
+                })
+                .collect(Collectors.toList()));
         }
     }
 
@@ -661,6 +720,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     @Secured(right = "automation-package-delete")
     public AsyncTaskStatus<TableBulkOperationReport> bulkDelete(TableBulkOperationRequest request) {
         Consumer<String> consumer = this::deleteSingleAutomationPackage;
+        excludeDependencies(request);
         return scheduleAsyncTaskWithinSessionContext(h ->
             tableService.performBulkOperation(AutomationPackageEntity.entityName, request, consumer, getSession()));
     }
@@ -769,6 +829,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     @Secured(right = "automation-package-write")
     public RefreshResourceResult refreshAutomationPackage(@PathParam("id") String automationPackageId) {
         try {
+            // An automation package dependency can be refreshed too, e.g. to download its files again if they were removed
             AutomationPackage automationPackage = getAutomationPackage(automationPackageId);
             assertEntityIsEditableInContext(automationPackage);
             if (automationPackage.getAutomationPackageResource() == null) {
@@ -793,6 +854,7 @@ public class AutomationPackageServices extends AbstractStepAsyncServices {
     @Secured(right = "automation-package-write")
     public AsyncTaskStatus<TableBulkOperationReport> bulkRefresh(TableBulkOperationRequest request) {
         Consumer<String> consumer = this::refreshAutomationPackage;
+        excludeDependencies(request);
         return scheduleAsyncTaskWithinSessionContext(h ->
             tableService.performBulkOperation(AutomationPackageEntity.entityName, request, consumer, getSession()));
     }

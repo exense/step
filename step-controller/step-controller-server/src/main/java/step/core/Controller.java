@@ -223,7 +223,7 @@ public class Controller {
                 new AbstractAccessor(context.getCollectionFactory().getCollection("beans", Bean.class)),
                 Bean.class))
             .register(new Entity<>(EntityConstants.executions, context.getExecutionAccessor(), Execution.class))
-            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager))
+            .register(new PlanEntity(context.getPlanAccessor(), planLocator, entityManager, context))
             .register(new Entity<>(EntityConstants.reports, context.getReportAccessor(), ReportNode.class))
             .register(new ScheduleEntity(context.getScheduleAccessor(), ExecutiontTaskParameters.class, entityManager))
             .register(new Entity<>(EntityConstants.tasks, context.getScheduleAccessor(), ExecutiontTaskParameters.class))

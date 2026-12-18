@@ -28,7 +28,10 @@ import jakarta.ws.rs.*;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.ws.rs.core.MediaType;
+import org.apache.http.HttpStatus;
 import step.core.deployment.AbstractStepServices;
+import step.core.deployment.ControllerServiceException;
+import step.functions.Function;
 import step.functions.manager.FunctionManager;
 import step.functions.type.FunctionTypeRegistry;
 import step.plugins.java.AbstractScriptFunctionType;
@@ -58,6 +61,11 @@ public class ScriptEditorServices extends AbstractStepServices {
     @POST
     @Path("/function/{functionid}/file")
     public void saveFunctionScript(@PathParam("functionid") String functionid, String content) throws IOException {
+        Function function = getContext().get(FunctionManager.class).getFunctionById(functionid);
+        if (function == null) {
+            throw new ControllerServiceException(HttpStatus.SC_NOT_FOUND, "The keyword " + functionid + " does not exist");
+        }
+        assertEntityIsEditableInContext(function);
         File scriptFile = getScriptFile(functionid);
         Files.write(Paths.get(scriptFile.toURI()), content.getBytes("UTF-8"));
     }

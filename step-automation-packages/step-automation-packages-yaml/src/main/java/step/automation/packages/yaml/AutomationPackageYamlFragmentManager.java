@@ -29,6 +29,7 @@ import step.automation.packages.mappers.interfaces.YamlToBusinessObjectMapping;
 import step.automation.packages.yaml.model.AutomationPackageDescriptorYaml;
 import step.automation.packages.yaml.model.AutomationPackageFragmentYaml;
 import step.automation.packages.yaml.model.AutomationPackageFragmentYamlImpl;
+import step.automation.packages.yaml.model.YamlAutomationPackageDependency;
 import step.core.Version;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.plans.Plan;
@@ -260,6 +261,87 @@ public class AutomationPackageYamlFragmentManager {
         }
         AutomationPackageFragmentYaml fragment = fragmentMap.get(object);
         removeFragmentEntity(fragment, fragment.getListForYamlObject(mapper.getCollectionName()), object);
+    }
+
+    /**
+     * @return the dependencies declared by the descriptor, in declaration order. Empty if it declares none
+     */
+    public synchronized List<YamlAutomationPackageDependency> getDependencies() {
+        return List.copyOf(descriptor().getDependencies());
+    }
+
+    /**
+     * Adds a dependency after the ones declared by the descriptor, and writes the descriptor.
+     *
+     * @param libraryReference the library, {@code null} or blank for none
+     * @throws IllegalArgumentException if a source is invalid, see {@link YamlAutomationPackageDependency#toDeclaration()}
+     */
+    public synchronized void addDependency(String packageReference, String libraryReference) {
+        descriptor().getDependencies().add(newDependency(packageReference, libraryReference));
+        descriptorYaml.writeToDisk();
+    }
+
+    /**
+     * Replaces a dependency declared by the descriptor, and writes the descriptor.
+     *
+     * @param index the position of the dependency, see {@link #getDependencies()}
+     * @throws IllegalArgumentException if the index or a source is invalid
+     */
+    public synchronized void replaceDependency(int index, String packageReference, String libraryReference) {
+        PatchableYamlList<YamlAutomationPackageDependency> dependencies = descriptor().getDependencies();
+        YamlAutomationPackageDependency oldDependency = dependencyAt(dependencies, index);
+        dependencies.replaceItem(oldDependency, newDependency(packageReference, libraryReference));
+        descriptorYaml.writeToDisk();
+    }
+
+    /**
+     * Removes a dependency declared by the descriptor, and writes the descriptor.
+     *
+     * @param index the position of the dependency, see {@link #getDependencies()}
+     * @throws IllegalArgumentException if the index is invalid
+     */
+    public synchronized void removeDependency(int index) {
+        PatchableYamlList<YamlAutomationPackageDependency> dependencies = descriptor().getDependencies();
+        dependencies.remove(dependencyAt(dependencies, index));
+        descriptorYaml.writeToDisk();
+    }
+
+    private AutomationPackageDescriptorYaml descriptor() {
+        if (descriptorYaml instanceof AutomationPackageDescriptorYaml descriptor) {
+            return descriptor;
+        } else {
+            throw new AutomationPackageUpdateException(descriptorYaml.getFragmentPath() + " is not the descriptor of an automation package");
+        }
+    }
+
+    private static YamlAutomationPackageDependency dependencyAt(List<YamlAutomationPackageDependency> dependencies, int index) {
+        if (index < 0 || index >= dependencies.size()) {
+            throw new IllegalArgumentException("The automation package declares no dependency at position " + index);
+        }
+        return dependencies.get(index);
+    }
+
+    private YamlAutomationPackageDependency newDependency(String packageReference, String libraryReference) {
+        YamlAutomationPackageDependency dependency = new YamlAutomationPackageDependency(descriptorYaml.getPatchingContext());
+        dependency.setPackageReference(toReference(packageReference));
+        dependency.setLibraryReference(toReference(libraryReference));
+        // Checks the sources before anything is written
+        dependency.toDeclaration();
+        return dependency;
+    }
+
+    /**
+     * Returns the trimmed reference with Unix line endings, {@code null} if it is blank. A Maven snippet pasted on
+     * Windows has Windows line endings. They make no difference to the XML, but a YAML block cannot hold them, so the
+     * snippet would be written as a quoted string.
+     */
+    private static String toReference(String value) {
+        String reference = trimToNull(value);
+        return reference == null ? null : reference.replace("\r\n", "\n").replace('\r', '\n');
+    }
+
+    private static String trimToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     private <T extends PatchableYamlModel> void addFragmentEntity(AutomationPackageFragmentYaml fragment, PatchableYamlList<T> entityList, T newEntity) {

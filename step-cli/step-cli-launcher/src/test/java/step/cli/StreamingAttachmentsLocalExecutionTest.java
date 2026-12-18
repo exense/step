@@ -127,7 +127,7 @@ public class StreamingAttachmentsLocalExecutionTest {
              InputStream keywordClass = StreamingKeywords.class.getClassLoader().getResourceAsStream(className)) {
             zip.putNextEntry(new ZipEntry("automation-package.yml"));
             zip.write(String.join("\n",
-                "version: 1.3.0",
+                "version: 1.4.0",
                 "name: \"Java streaming attachments\"",
                 "plans:",
                 "  - name: \"Java streaming plan\"",

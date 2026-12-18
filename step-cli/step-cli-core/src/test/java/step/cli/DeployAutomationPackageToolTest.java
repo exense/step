@@ -48,7 +48,7 @@ public class DeployAutomationPackageToolTest {
             .createOrUpdateAutomationPackage(
                 packageFileCaptor.capture(), Mockito.isNull(),
                 Mockito.eq("ver1"), Mockito.eq("true==true"),
-                Mockito.isNull(), Mockito.isNull(), Mockito.isNull(), Mockito.isNull(),
+                Mockito.isNull(), Mockito.isNull(), Mockito.isNull(), Mockito.isNull(), Mockito.isNull(),
                 Mockito.anyBoolean(), Mockito.isNull(), Mockito.anyLong()
             );
         Mockito.verify(automationPackageClient, Mockito.times(1)).close();
@@ -81,7 +81,8 @@ public class DeployAutomationPackageToolTest {
                 .setPlansAttributes(plansAttributes)
                 .setKeywordsAttributes(keywordsAttributes)
                 .setTokenSelectionCriteria(tokenSelectionCriteria)
-                .setExecuteKeywordsOnController(true),
+                .setExecuteKeywordsOnController(true)
+                .setDependenciesProjectName("Common"),
             automationPackageClient
         );
         tool.execute();
@@ -91,7 +92,7 @@ public class DeployAutomationPackageToolTest {
                 Mockito.any(), Mockito.isNull(),
                 Mockito.isNull(), Mockito.isNull(),
                 Mockito.eq(plansAttributes), Mockito.eq(keywordsAttributes),
-                Mockito.eq(tokenSelectionCriteria), Mockito.eq(true),
+                Mockito.eq(tokenSelectionCriteria), Mockito.eq(true), Mockito.eq("Common"),
                 Mockito.anyBoolean(), Mockito.isNull(), Mockito.anyLong()
             );
     }
@@ -102,7 +103,7 @@ public class DeployAutomationPackageToolTest {
             Mockito.any(), Mockito.any(),
             Mockito.any(), Mockito.any(), Mockito.any(),
             Mockito.any(), Mockito.any(), Mockito.any(),
-            Mockito.any(), Mockito.any(), Mockito.anyLong())
+            Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyLong())
         ).thenReturn(new AutomationPackageUpdateResult(AutomationPackageUpdateStatus.CREATED, UPDATED_PACK_ID, null, Set.of()));
         return remoteClient;
     }

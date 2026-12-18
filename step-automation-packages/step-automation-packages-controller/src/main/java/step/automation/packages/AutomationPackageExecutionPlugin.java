@@ -6,6 +6,9 @@ import step.automation.packages.accessor.AutomationPackageAccessor;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.execution.ExecutionContext;
 import step.core.execution.ExecutionEngineContext;
+import step.core.execution.IgnoredDependencyParametersListener;
+import step.core.execution.model.ExecutionNotice;
+import step.core.execution.notices.ExecutionNoticeManager;
 import step.core.execution.model.ExecutionParameters;
 import step.core.plans.Plan;
 import step.core.plugins.IgnoreDuringAutoDiscovery;
@@ -16,7 +19,10 @@ import step.engine.plugins.AbstractExecutionEnginePlugin;
 import step.engine.plugins.FunctionPlugin;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static step.automation.packages.AutomationPackageLocks.*;
 import static step.automation.packages.execution.RepositoryWithAutomationPackageSupport.AP_ID;
@@ -36,16 +42,32 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
     private final AutomationPackageAccessor automationPackageAccessor;
     private final File apResourceCacheRoot;
     private final AutomationPackageReaderRegistry automationPackageReaderRegistry;
+    private final ExecutionNoticeManager executionNoticeManager;
+    public static final String IGNORED_DEPENDENCY_PARAMETERS_NOTICE_TYPE_ID = "automation-package.dependency-parameters-ignored";
     private static final String EXECUTION_CONTEXT_LOCK_ID = "EXECUTION_CONTEXT_LOCK_ID";
+    private static final String EXECUTION_CONTEXT_DEPENDENCY_LOCK_IDS = "EXECUTION_CONTEXT_DEPENDENCY_LOCK_IDS";
 
     public AutomationPackageExecutionPlugin(AutomationPackageLocks automationPackageLocks,
                                             AutomationPackageAccessor automationPackageAccessor,
                                             File apResourceCacheRoot,
                                             AutomationPackageReaderRegistry automationPackageReaderRegistry) {
+        this(automationPackageLocks, automationPackageAccessor, apResourceCacheRoot, automationPackageReaderRegistry, null);
+    }
+
+    /**
+     * @param executionNoticeManager shows the ignored dependency parameters as execution notices. {@code null} to log
+     *                               them as warnings only
+     */
+    public AutomationPackageExecutionPlugin(AutomationPackageLocks automationPackageLocks,
+                                            AutomationPackageAccessor automationPackageAccessor,
+                                            File apResourceCacheRoot,
+                                            AutomationPackageReaderRegistry automationPackageReaderRegistry,
+                                            ExecutionNoticeManager executionNoticeManager) {
         this.automationPackageLocks = automationPackageLocks;
         this.automationPackageAccessor = automationPackageAccessor;
         this.apResourceCacheRoot = apResourceCacheRoot;
         this.automationPackageReaderRegistry = automationPackageReaderRegistry;
+        this.executionNoticeManager = executionNoticeManager;
     }
 
     @Override
@@ -53,6 +75,12 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
         super.initializeExecutionContext(executionEngineContext, executionContext);
         executionContext.computeIfAbsent(AutomationPackageAccessor.class, k -> automationPackageAccessor);
         installApResourceProvider(executionContext);
+        if (executionNoticeManager != null) {
+            executionContext.put(IgnoredDependencyParametersListener.class, (context, automationPackageName, dependencyNames) ->
+                executionNoticeManager.raiseNotice(context, new ExecutionNotice(IGNORED_DEPENDENCY_PARAMETERS_NOTICE_TYPE_ID, Map.of(
+                    "automationPackage", Objects.requireNonNullElse(automationPackageName, "unknown"),
+                    "dependencies", String.join(", ", dependencyNames)))));
+        }
         AutomationPackageExecutionContext automationPackageExecutionContext = new AutomationPackageExecutionContext(executionContext);
         if (shouldLock(automationPackageExecutionContext)) {
             try {
@@ -66,15 +94,47 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
                 } else {
                     executionContext.put(EXECUTION_CONTEXT_LOCK_ID, automationPackageExecutionContext.automationPackageId);
                     debugLog(automationPackageExecutionContext, "Acquired read lock on automation package.");
+                    lockDependencies(automationPackageExecutionContext);
                 }
             } catch (InterruptedException e) {
+                // The engine only finalizes the contexts it could create: the locks taken so far are released here
+                releaseLocks(automationPackageExecutionContext);
                 throw new PluginCriticalException("Thread interrupted while acquiring lock on automation package with id " + automationPackageExecutionContext.automationPackageId);
+            } catch (PluginCriticalException e) {
+                releaseLocks(automationPackageExecutionContext);
+                throw e;
             }
         } else {
             if (logger.isDebugEnabled()) {
                 logger.debug("No lock required for plan {}", automationPackageExecutionContext.planName);
             }
         }
+    }
+
+    /**
+     * Takes the read locks of the automation package dependencies of the executed automation package, so that they
+     * are not deleted during the execution. Only called once the executed automation package is locked: when its lock
+     * is bypassed, the execution holding it also holds the locks of its dependencies.
+     */
+    private void lockDependencies(AutomationPackageExecutionContext automationPackageExecutionContext) throws InterruptedException {
+        String automationPackageId = automationPackageExecutionContext.automationPackageId;
+        AutomationPackage automationPackage = automationPackageAccessor.get(automationPackageId);
+        if (automationPackage == null) {
+            // Isolated executions deploy their packages in memory: there is nothing to lock in the main accessor
+            return;
+        }
+        List<String> lockedDependencyIds = new ArrayList<>();
+        automationPackageExecutionContext.context.put(EXECUTION_CONTEXT_DEPENDENCY_LOCK_IDS, lockedDependencyIds);
+        for (String dependencyId : automationPackage.getAutomationPackageDependencyIds()) {
+            if (automationPackageLocks.tryReadLock(dependencyId)) {
+                lockedDependencyIds.add(dependencyId);
+            } else {
+                throw new PluginCriticalException("Timeout while acquiring lock on the automation package dependency with id " + dependencyId
+                    + " of the automation package with id " + automationPackageId + ". This usually means that an update of this dependency is on-going and took more than the property " +
+                    AUTOMATION_PACKAGE_READ_LOCK_TIMEOUT_SECS + " (default " + AUTOMATION_PACKAGE_READ_LOCK_TIMEOUT_SECS_DEFAULT + " seconds)");
+            }
+        }
+        debugLog(automationPackageExecutionContext, "Acquired read locks on the automation package dependencies " + lockedDependencyIds + ".");
     }
 
     /**
@@ -98,7 +158,23 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
     @Override
     public void finalizeExecutionContext(ExecutionEngineContext executionEngineContext, ExecutionContext executionContext) {
         super.finalizeExecutionContext(executionEngineContext, executionContext);
-        AutomationPackageExecutionContext automationPackageExecutionContext = new AutomationPackageExecutionContext(executionContext);
+        releaseLocks(new AutomationPackageExecutionContext(executionContext));
+    }
+
+    /**
+     * Releases the read locks the execution holds, on the executed automation package and its dependencies, and
+     * forgets them, so that they are released only once.
+     */
+    private void releaseLocks(AutomationPackageExecutionContext automationPackageExecutionContext) {
+        ExecutionContext executionContext = automationPackageExecutionContext.context;
+        Object dependencyLockIds = executionContext.get(EXECUTION_CONTEXT_DEPENDENCY_LOCK_IDS);
+        if (dependencyLockIds instanceof List<?> lockedDependencyIds) {
+            for (Object dependencyId : lockedDependencyIds) {
+                automationPackageLocks.readUnlock((String) dependencyId);
+            }
+            debugLog(automationPackageExecutionContext, "Released read locks on the automation package dependencies " + lockedDependencyIds + ".");
+            executionContext.remove(EXECUTION_CONTEXT_DEPENDENCY_LOCK_IDS);
+        }
         Object lockId = executionContext.get(EXECUTION_CONTEXT_LOCK_ID);
         if (lockId instanceof String) {
             String automationPackageId = (String) lockId;
@@ -109,6 +185,7 @@ public class AutomationPackageExecutionPlugin extends AbstractExecutionEnginePlu
                 //occurs whenever the lock was not acquired in execution start due to timeout
                 debugLog(automationPackageExecutionContext, "No read lock to be released for automation package.");
             }
+            executionContext.remove(EXECUTION_CONTEXT_LOCK_ID);
         }
     }
 

@@ -22,7 +22,9 @@ import org.bson.types.ObjectId;
 import org.junit.Before;
 import org.junit.Test;
 import step.automation.packages.AutomationPackage;
+import step.automation.packages.AutomationPackageDependencyInfo;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -123,6 +125,49 @@ public class LayeredAutomationPackageAccessorTest {
 
         assertEquals(List.of(), ids(empty.findByAutomationPackageResource("resource:isolatedArchive")));
         assertEquals(List.of(), ids(empty.findByLibraryResource("resource:sharedLibrary")));
+        assertEquals(List.of(), ids(empty.findDependencies(new AutomationPackageDependencyInfo("mvn:ch.exense:shared:1.2.0", null))));
+        assertEquals(List.of(), ids(empty.findConsumersOfDependency(new ObjectId())));
+    }
+
+    /**
+     * During an isolated execution, the dependencies are deployed in the isolated layer and found there
+     */
+    @Test
+    public void findsDependenciesAndTheirConsumersInEitherLayer() {
+        AutomationPackageDependencyInfo shared = new AutomationPackageDependencyInfo("mvn:ch.exense:shared:1.2.0", null);
+        AutomationPackageDependencyInfo sharedWithLibrary = new AutomationPackageDependencyInfo("mvn:ch.exense:shared:1.2.0", "mvn:ch.exense:lib:1.0.0");
+        AutomationPackageDependencyInfo otherVersion = new AutomationPackageDependencyInfo("mvn:ch.exense:shared:2.0.0", null);
+
+        AutomationPackage isolatedShared = saveDependency(isolated, shared);
+        AutomationPackage globalShared = saveDependency(global, shared);
+        AutomationPackage globalSharedWithLibrary = saveDependency(global, sharedWithLibrary);
+        AutomationPackage globalOtherVersion = saveDependency(global, otherVersion);
+
+        AutomationPackage isolatedConsumer = saveConsumer(isolated, isolatedShared, globalOtherVersion);
+        AutomationPackage globalConsumer = saveConsumer(global, globalShared);
+
+        // The library is part of the identity: a dependency without library only matches the packages without library
+        assertEquals(List.of(isolatedShared.getId(), globalShared.getId()), ids(accessor.findDependencies(shared)));
+        assertEquals(List.of(globalSharedWithLibrary.getId()), ids(accessor.findDependencies(sharedWithLibrary)));
+        assertEquals(List.of(globalOtherVersion.getId()), ids(accessor.findDependencies(otherVersion)));
+        assertEquals(List.of(), ids(accessor.findDependencies(new AutomationPackageDependencyInfo("mvn:ch.exense:shared:3.0.0", null))));
+
+        assertEquals(List.of(isolatedConsumer.getId()), ids(accessor.findConsumersOfDependency(isolatedShared.getId())));
+        assertEquals(List.of(globalConsumer.getId()), ids(accessor.findConsumersOfDependency(globalShared.getId())));
+        assertEquals(List.of(isolatedConsumer.getId()), ids(accessor.findConsumersOfDependency(globalOtherVersion.getId())));
+        assertEquals(List.of(), ids(accessor.findConsumersOfDependency(globalSharedWithLibrary.getId())));
+    }
+
+    private static AutomationPackage saveDependency(AutomationPackageAccessor accessor, AutomationPackageDependencyInfo dependencyInfo) {
+        AutomationPackage dependency = new AutomationPackage();
+        dependency.setDependencyInfo(dependencyInfo);
+        return accessor.save(dependency);
+    }
+
+    private static AutomationPackage saveConsumer(AutomationPackageAccessor accessor, AutomationPackage... dependencies) {
+        AutomationPackage consumer = new AutomationPackage();
+        consumer.setAutomationPackageDependencyIds(Arrays.stream(dependencies).map(d -> d.getId().toHexString()).toList());
+        return accessor.save(consumer);
     }
 
     private static List<ObjectId> ids(List<AutomationPackage> automationPackages) {

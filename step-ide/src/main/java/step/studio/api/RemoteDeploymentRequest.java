@@ -11,6 +11,7 @@ import java.util.Map;
  *
  * @param library the package library, as a file path, a maven coordinate ({@code mvn:groupId:artifactId:version})
  *                or the name of a managed library ({@code managed:MY_LIBRARY})
+ * @param dependenciesProjectName the project to deploy the dependencies of the package in, on Step Enterprise
  */
 public record RemoteDeploymentRequest(StepConnectionInfo connection,
                                       String library,
@@ -22,8 +23,9 @@ public record RemoteDeploymentRequest(StepConnectionInfo connection,
                                       Map<String, String> plansAttributes,
                                       Map<String, String> keywordsAttributes,
                                       Map<String, String> tokenSelectionCriteria,
-                                      Boolean executeKeywordsOnController) {
+                                      Boolean executeKeywordsOnController,
+                                      String dependenciesProjectName) {
 
     public static final RemoteDeploymentRequest DEFAULTS =
-        new RemoteDeploymentRequest(null, null, null, null, null, null, null, null, null, null, null);
+        new RemoteDeploymentRequest(null, null, null, null, null, null, null, null, null, null, null, null);
 }

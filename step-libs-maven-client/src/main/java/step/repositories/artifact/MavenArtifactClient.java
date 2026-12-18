@@ -45,23 +45,46 @@ import java.util.*;
 public class MavenArtifactClient {
 
     private static final String AETHER_SNAPSHOT_PROPERTY = "aether.artifactResolver.snapshotNormalization";
+    private static final String MAVEN_CENTRAL_ID = "central";
+    private static final String MAVEN_CENTRAL_URL = "https://repo.maven.apache.org/maven2/";
     private final Settings settings;
     private final RepositorySystem repositorySystem;
     private final File localRepository;
+    private final boolean commandLineDefaults;
     private volatile boolean cleanupEnabled = false;
 
     private static final Logger logger = LoggerFactory.getLogger(MavenArtifactClient.class);
 
     public MavenArtifactClient(String settingsXml, File localRepository, Duration maxAge, Duration cleanupFrequency) throws SettingsBuildingException {
+        this(settingsXml, localRepository, maxAge, cleanupFrequency, false);
+    }
+
+    /**
+     * @param localRepository     the local repository. With the command line defaults, the {@code localRepository} of
+     *                            the settings replaces it
+     * @param commandLineDefaults true to read the settings like the Maven command line does, for a user's own
+     *                            {@code settings.xml}. The client then resolves the system properties, such as
+     *                            {@code ${user.home}}, uses Maven Central as default repository, and follows the
+     *                            {@code localRepository} and {@code offline} settings. Environment variables are
+     *                            resolved in every case
+     */
+    public MavenArtifactClient(String settingsXml, File localRepository, Duration maxAge, Duration cleanupFrequency,
+                               boolean commandLineDefaults) throws SettingsBuildingException {
         // SNAPSHOT jar files cannot be read without this property
         // let the user a chance to still override it
         if (System.getProperty(AETHER_SNAPSHOT_PROPERTY) == null) {
             System.setProperty(AETHER_SNAPSHOT_PROPERTY, "false");
         }
 
-        settings = createSettings(settingsXml);
+        this.commandLineDefaults = commandLineDefaults;
+        settings = createSettings(settingsXml, commandLineDefaults);
         repositorySystem = getRepositorySystem();
-        this.localRepository = localRepository;
+        String settingsLocalRepository = settings.getLocalRepository();
+        if (commandLineDefaults && settingsLocalRepository != null && !settingsLocalRepository.isBlank()) {
+            this.localRepository = new File(settingsLocalRepository);
+        } else {
+            this.localRepository = localRepository;
+        }
         if (maxAge != null && maxAge.toMillis() > 0L) {
             enableAutomaticCleanup(maxAge, cleanupFrequency);
         }
@@ -78,11 +101,18 @@ public class MavenArtifactClient {
         return locator.getService(RepositorySystem.class);
     }
 
-    private static Settings createSettings(String settingsXml) throws SettingsBuildingException {
+    private static Settings createSettings(String settingsXml, boolean commandLineDefaults) throws SettingsBuildingException {
         DefaultSettingsBuilderFactory settingsBuilderFactory = new DefaultSettingsBuilderFactory();
         SettingsBuilder settingsBuilder = settingsBuilderFactory.newInstance();
         DefaultSettingsBuildingRequest request = new DefaultSettingsBuildingRequest();
         request.setUserSettingsSource(new StringSettingsSource(settingsXml));
+        if (commandLineDefaults) {
+            // The settings builder always resolves the environment variables. The Maven command line also resolves
+            // the system properties, e.g. ${user.home}
+            Properties properties = new Properties();
+            properties.putAll(System.getProperties());
+            request.setSystemProperties(properties);
+        }
         SettingsBuildingResult settingsBuildingResult = settingsBuilder.build(request);
         Settings effectiveSettings = settingsBuildingResult.getEffectiveSettings();
         return effectiveSettings;
@@ -330,7 +360,7 @@ public class MavenArtifactClient {
 
     private DefaultRepositorySystemSession getSession() {
         DefaultRepositorySystemSession session = MavenRepositorySystemUtils.newSession();
-        session.setOffline(false);
+        session.setOffline(commandLineDefaults && settings.isOffline());
         // Force the update of SNAPSHOTS. This doesn't affect releases.
         session.setUpdatePolicy("always");
 
@@ -380,6 +410,7 @@ public class MavenArtifactClient {
         }
 
         final DefaultMirrorSelector mirrorSelector = createMirrorSelector(settings);
+        boolean centralDeclared = settingsRepos.stream().anyMatch(r -> MAVEN_CENTRAL_ID.equals(r.getId()));
 
         final List<RemoteRepository> mirrorsForSettingsRepos = new ArrayList<>();
         for (Iterator<RemoteRepository> iter = settingsRepos.iterator(); iter.hasNext(); ) {
@@ -390,6 +421,12 @@ public class MavenArtifactClient {
                 iter.remove();
                 mirrorsForSettingsRepos.add(repoMirror);
             }
+        }
+        // The Maven command line always knows Maven Central. A mirror declared for it replaces it as well
+        if (commandLineDefaults && !centralDeclared) {
+            RemoteRepository central = new RemoteRepository.Builder(MAVEN_CENTRAL_ID, "default", MAVEN_CENTRAL_URL).build();
+            RemoteRepository centralMirror = mirrorSelector.getMirror(central);
+            mirrorsForSettingsRepos.add(centralMirror != null ? centralMirror : central);
         }
         // We now have a collection of mirrors and un-mirrored repositories.
         settingsRepos.addAll(mirrorsForSettingsRepos);

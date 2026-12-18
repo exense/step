@@ -29,6 +29,7 @@ import step.core.artefacts.reports.resolvedplan.ResolvedChildren;
 import step.core.dynamicbeans.DynamicJsonObjectResolver;
 import step.core.dynamicbeans.DynamicJsonValueResolver;
 import step.core.execution.ExecutionContext;
+import step.core.execution.AutomationPackageExecutionScope;
 import step.core.execution.ExecutionContextBindings;
 import step.core.json.JsonProviderCache;
 import step.core.plans.Plan;
@@ -55,6 +56,8 @@ public class CallPlanHandler extends ArtefactHandler<CallPlan, ReportNode> {
     protected void createReportSkeleton_(ReportNode parentNode, CallPlan testArtefact) {
         beforeDelegation(parentNode, testArtefact);
         Plan a = selectPlan(testArtefact);
+        // After the selection: the called plan is selected in the automation package of the caller
+        AutomationPackageExecutionScope.enter(context, parentNode, a);
 
         delegateCreateReportSkeleton(a.getRoot(), parentNode);
     }
@@ -73,6 +76,8 @@ public class CallPlanHandler extends ArtefactHandler<CallPlan, ReportNode> {
         beforeDelegation(node, testArtefact);
 
         Plan a = selectPlan(testArtefact);
+        // After the selection: the called plan is selected in the automation package of the caller
+        AutomationPackageExecutionScope.enter(context, node, a);
 
         ReportNode resultNode = delegateExecute(a.getRoot(), node);
         node.setStatus(resultNode.getStatus());

@@ -39,6 +39,7 @@ import step.automation.packages.yaml.model.AutomationPackageDescriptorYaml;
 import step.automation.packages.yaml.model.AutomationPackageDescriptorYamlImpl;
 import step.automation.packages.yaml.model.AutomationPackageFragmentYaml;
 import step.automation.packages.yaml.model.AutomationPackageFragmentYamlImpl;
+import step.automation.packages.yaml.model.YamlAutomationPackageDependency;
 import step.core.Version;
 import step.core.accessors.AbstractIdentifiableObject;
 import step.core.accessors.DefaultJacksonMapperProvider;
@@ -155,6 +156,13 @@ public class AutomationPackageDescriptorReader {
         try {
             String yamlDescriptorString = new String(yaml.readAllBytes(), StandardCharsets.UTF_8);
             Document yamlDocument = yamlObjectMapper.readValue(yamlDescriptorString, Document.class);
+
+            // The JSON schema is shared by the descriptor and the fragments, so it cannot reject this case itself
+            if (yamlDocument != null && yamlDocument.containsKey(YamlAutomationPackageDependency.DEPENDENCIES_FIELD_NAME)
+                && !AutomationPackageDescriptorYaml.class.isAssignableFrom(targetClass)) {
+                throw new AutomationPackageReadingException("The fragment " + location + " declares dependencies. "
+                    + "Dependencies can only be declared in the main descriptor of the automation package.");
+            }
 
             // A fragment declaring no version of its own follows the one of the package importing it
             String version = yamlDocument == null ? null : yamlDocument.getString(AutomationPackageDescriptorYaml.VERSION_FIELD_NAME);

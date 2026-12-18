@@ -55,6 +55,19 @@
       <artifactId>step-automation-packages-controller</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- for AbstractAutomationPackageManagerTest, which StudioAutomationPackageDependenciesTest extends -->
+    <dependency>
+      <groupId>ch.exense.step</groupId>
+      <artifactId>step-automation-packages-controller</artifactId>
+      <version>${project.version}</version>
+      <classifier>tests</classifier>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <scope>test</scope>
+    </dependency>
     <!-- for LocalAgentProvisioningConfiguration, which the CLI resolves from its properties for the Studio -->
     <dependency>
       <groupId>ch.exense.step</groupId>

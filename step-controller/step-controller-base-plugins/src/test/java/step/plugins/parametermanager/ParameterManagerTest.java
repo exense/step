@@ -42,6 +42,7 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import step.automation.packages.AutomationPackageEntity;
 import step.core.accessors.AbstractAccessor;
 import step.core.collections.Collection;
 import step.core.collections.Filters;
@@ -94,6 +95,51 @@ public class ParameterManagerTest {
     private static Map<String, String> getAllParameterValues(ParameterManager parameterManager, Map<String, Object> bindings, ObjectPredicate objectPredicate) {
         return parameterManager.getAllParameters(bindings, objectPredicate).entrySet().stream()
             .collect(Collectors.toMap(Map.Entry::getKey, e -> ParameterManager.getMaskedValue(e.getValue())));
+    }
+
+    @Test
+    public void testAutomationPackageAndDependencyParameters() {
+        InMemoryAccessor<Parameter> accessor = new InMemoryAccessor<>();
+        ParameterManager m = new ParameterManager(accessor, null, new Configuration(), resolver);
+        String ap = new ObjectId().toHexString();
+        String dependency1 = new ObjectId().toHexString();
+        String dependency2 = new ObjectId().toHexString();
+        String undeclaredDependency = new ObjectId().toHexString();
+
+        // Saved first: in database order, the parameter created in Step comes first
+        accessor.save(new Parameter(null, "key", "step", "desc"));
+        accessor.save(automationPackageParameter("key", "dependency2", dependency2, true));
+        accessor.save(automationPackageParameter("key", "ap", ap, false));
+        accessor.save(automationPackageParameter("fromDependencies", "dependency2", dependency2, true));
+        accessor.save(automationPackageParameter("fromDependencies", "dependency1", dependency1, true));
+        accessor.save(automationPackageParameter("undeclared", "undeclared", undeclaredDependency, true));
+        Parameter prioritized = new Parameter(null, "prioritized", "step", "desc");
+        prioritized.setPriority(10);
+        accessor.save(prioritized);
+        accessor.save(automationPackageParameter("prioritized", "ap", ap, false));
+
+        Map<String, Parameter> parameters = m.getAllParameters(new HashMap<>(), o -> true, ap, List.of(dependency1, dependency2));
+        // For equal priorities: the automation package, then its dependencies in declaration order, then the others
+        Assert.assertEquals("ap", parameters.get("key").getValue().get());
+        Assert.assertEquals("dependency1", parameters.get("fromDependencies").getValue().get());
+        // The priority still decides first
+        Assert.assertEquals("step", parameters.get("prioritized").getValue().get());
+        // A dependency that is not declared provides no parameter
+        Assert.assertFalse(parameters.containsKey("undeclared"));
+
+        // Without automation package: database order, no dependency parameter
+        parameters = m.getAllParameters(new HashMap<>(), o -> true);
+        Assert.assertEquals("step", parameters.get("key").getValue().get());
+        Assert.assertFalse(parameters.containsKey("fromDependencies"));
+    }
+
+    private static Parameter automationPackageParameter(String key, String value, String automationPackageId, boolean dependency) {
+        Parameter parameter = new Parameter(null, key, value, "desc");
+        parameter.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_ID, automationPackageId);
+        if (dependency) {
+            parameter.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_DEPENDENCY, true);
+        }
+        return parameter;
     }
 
     /**

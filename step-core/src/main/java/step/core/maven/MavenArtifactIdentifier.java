@@ -130,15 +130,41 @@ public class MavenArtifactIdentifier implements ResourceOrigin {
     }
 
     /**
-     * @param shortString the maven identifier in string format ('mvn:artifactId:groupId:version:classifier:type'). Classifier and type are optional
+     * Parses the short form {@code mvn:groupId:artifactId:version[:classifier[:type]]}.
+     * <p>
+     * An empty classifier or type is read as absent, so that every string written by {@link #toShortString()} can be
+     * parsed back, for instance {@code mvn:g:a:v::jar}.
+     *
+     * @param shortString the Maven coordinates in the short form
+     * @return the parsed coordinates
+     * @throws IllegalArgumentException if the string does not start with {@code mvn:}, has fewer than 3 or more than
+     *                                  5 parts after the prefix, or misses the groupId, the artifactId or the version
      */
     public static MavenArtifactIdentifier fromShortString(String shortString) {
-        if (isMvnIdentifierShortString(shortString)) {
-            String[] split = shortString.split(":");
-            return new MavenArtifactIdentifier(split[1], split[2], split[3], split.length >= 5 ? split[4] : null, split.length >= 6 ? split[5] : null);
-        } else {
+        if (!isMvnIdentifierShortString(shortString)) {
             throw new IllegalArgumentException("Invalid maven identifier: " + shortString);
         }
+        // The limit -1 keeps the trailing empty parts, so that 'mvn:g:a:' is reported as a missing version
+        String[] parts = shortString.split(":", -1);
+        if (parts.length < 4 || parts.length > 6) {
+            throw new IllegalArgumentException("Invalid Maven coordinates '" + shortString
+                + "'. Expected format: mvn:groupId:artifactId:version[:classifier[:type]]");
+        }
+        String groupId = emptyToNull(parts[1]);
+        String artifactId = emptyToNull(parts[2]);
+        String version = emptyToNull(parts[3]);
+        if (groupId == null || artifactId == null || version == null) {
+            throw new IllegalArgumentException("Invalid Maven coordinates '" + shortString
+                + "'. The groupId, the artifactId and the version are required");
+        }
+        String classifier = parts.length >= 5 ? emptyToNull(parts[4]) : null;
+        String type = parts.length == 6 ? emptyToNull(parts[5]) : null;
+        return new MavenArtifactIdentifier(groupId, artifactId, version, classifier, type);
+    }
+
+    private static String emptyToNull(String value) {
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     public static boolean isMvnIdentifierShortString(String shortString) {

@@ -34,6 +34,9 @@ import step.core.controller.ControllerSetting;
 import step.core.controller.ControllerSettingAccessor;
 import step.core.controller.ControllerSettingPlugin;
 import step.core.deployment.ObjectHookControllerPlugin;
+import step.core.execution.model.ExecutionNoticeSeverity;
+import step.core.execution.notices.ExecutionNoticeManager;
+import step.core.execution.notices.ExecutionNoticeType;
 import step.core.imports.ImportContext;
 import step.core.objectenricher.ObjectHookRegistry;
 import step.core.plugins.AbstractControllerPlugin;
@@ -43,6 +46,7 @@ import step.framework.server.tables.Table;
 import step.framework.server.tables.TableRegistry;
 import step.functions.accessor.FunctionAccessor;
 import step.functions.manager.FunctionManager;
+import step.functions.type.FunctionTypeRegistry;
 import step.functions.plugin.FunctionControllerPlugin;
 import step.repositories.ArtifactRepositoryConstants;
 import step.resources.ResourceManagerControllerPlugin;
@@ -50,7 +54,6 @@ import step.resources.ResourceManagerControllerPlugin;
 import java.io.File;
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Optional;
 import java.util.function.BiConsumer;
 
 import static step.automation.packages.AutomationPackageLocks.AUTOMATION_PACKAGE_READ_LOCK_TIMEOUT_SECS;
@@ -78,6 +81,7 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
     private File stagingResourcesRoot;
     private AutomationPackageReaderRegistry automationPackageReaderRegistry;
     private File apResourceCacheRoot;
+    private ExecutionNoticeManager executionNoticeManager;
 
     @Override
     public void serverStart(GlobalContext context) throws Exception {
@@ -89,8 +93,16 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
         automationPackageLocks = new AutomationPackageLocks(readLockTimeout);
         context.put(AutomationPackageLocks.class, automationPackageLocks);
 
-        // for table services we use the extended AutomationPackage object containing more information about linked resources
-        Collection<AutomationPackageTableRecord> extendedCollection = context.getCollectionFactory().getCollection(AutomationPackageEntity.entityName, AutomationPackageTableRecord.class);
+        executionNoticeManager = context.get(ExecutionNoticeManager.class);
+        if (executionNoticeManager != null) {
+            executionNoticeManager.register(new ExecutionNoticeType(
+                AutomationPackageExecutionPlugin.IGNORED_DEPENDENCY_PARAMETERS_NOTICE_TYPE_ID,
+                "Automation packages",
+                ExecutionNoticeSeverity.WARNING,
+                "The parameters of the dependencies {dependencies} of the automation package <b>{automationPackage}</b> are ignored: " +
+                    "this execution did not start from a plan of this automation package. Its keywords may fail without these parameters."));
+        }
+
         Collection<AutomationPackage> collection = context.getCollectionFactory().getCollection(AutomationPackageEntity.entityName, AutomationPackage.class);
 
         packageAccessor = new AutomationPackageAccessorImpl(collection);
@@ -98,8 +110,11 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
         context.getEntityManager().register(new AutomationPackageEntity(packageAccessor));
         context.getEntityManager().registerImportHook(new AutomationPackageImportHook());
 
+        // for table services we use the extended AutomationPackage object containing more information about linked resources
+        Collection<AutomationPackageTableRecord> extendedCollection = context.getCollectionFactory().getCollection(AutomationPackageEntity.entityName, AutomationPackageTableRecord.class);
         Table<AutomationPackageTableRecord> table = new Table<>(extendedCollection, "automation-package-read", true)
-            .withResultItemTransformer(new AutomationPackageTableTransformer(context.getResourceManager()));
+            .withTableFiltersFactory(tableParameters -> AutomationPackageTableParameters.getTableFilter(tableParameters, packageAccessor))
+            .withResultItemTransformer(new AutomationPackageTableTransformer(context.getResourceManager(), packageAccessor));
         context.get(TableRegistry.class).register(AutomationPackageEntity.entityName, table);
 
         context.getServiceRegistrationCallback().registerService(AutomationPackageServices.class);
@@ -135,9 +150,8 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
 
         @Override
         public void accept(Object o, ImportContext importContext) {
-            if (o instanceof AbstractIdentifiableObject) {
-                AbstractIdentifiableObject entity = (AbstractIdentifiableObject) o;
-                Optional.ofNullable(entity.getCustomFields()).ifPresent(fields -> fields.remove(AutomationPackageEntity.AUTOMATION_PACKAGE_ID));
+            if (o instanceof AbstractIdentifiableObject entity) {
+                AutomationPackageEntity.removeAutomationPackageLink(entity);
             }
         }
     }
@@ -149,12 +163,18 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
         if (context.get(AutomationPackageManager.class) == null) {
             log.info("Creating the automation package manager");
 
-            AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider = new MavenConfigProviderImpl(
-                context.require(ControllerSettingAccessor.class),
-                context.getConfiguration().getPropertyAsFile(CONFIGURATION_MAVEN_FOLDER, new File(DEFAULT_MAVEN_FOLDER)),
-                Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_MAX_AGE, DEFAULT_MAVEN_MAX_AGE)),
-                Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_CLEANUP_FREQUENCY, DEFAULT_MAVEN_CLEANUP_FREQUENCY))
-            );
+            boolean localFeaturesEnabled = AutomationPackageConfiguration.isLocalFeaturesEnabled(context.getConfiguration());
+            AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider;
+            if (localFeaturesEnabled) {
+                mavenConfigProvider = AutomationPackageMavenConfig.userMavenSetupProvider();
+            } else {
+                mavenConfigProvider = new MavenConfigProviderImpl(
+                    context.require(ControllerSettingAccessor.class),
+                    context.getConfiguration().getPropertyAsFile(CONFIGURATION_MAVEN_FOLDER, new File(DEFAULT_MAVEN_FOLDER)),
+                    Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_MAX_AGE, DEFAULT_MAVEN_MAX_AGE)),
+                    Duration.ofMinutes(context.getConfiguration().getPropertyAsLong(CONFIGURATION_MAVEN_CLEANUP_FREQUENCY, DEFAULT_MAVEN_CLEANUP_FREQUENCY))
+                );
+            }
 
             //Get parallel max version
             Integer maxVersionPerPackage = context.getConfiguration().getPropertyAsInteger(CONFIGURATION_MAX_VERSIONS_PER_AP, DEFAULT_MAX_VERSIONS_PER_AP);
@@ -163,19 +183,36 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
             // here we pass the step.automation.packages.AutomationPackageMavenConfig.ConfigProvider to resolve maven settings dynamically
             // when we upload (deploy) the automation package from artifactory (the maven configuration can be changed either
             // via Step Parameters or via Controller settings)
-            AutomationPackageManager packageManager = AutomationPackageManager.createMainAutomationPackageManager(
-                context.require(AutomationPackageAccessor.class),
-                context.require(FunctionManager.class),
-                context.require(FunctionAccessor.class),
-                context.getPlanAccessor(),
-                context.getResourceManager(),
-                context.require(AutomationPackageHookRegistry.class),
-                context.require(AutomationPackageReaderRegistry.class),
-                automationPackageLocks,
-                mavenConfigProvider,
-                maxVersionPerPackage,
-                context.get(ObjectHookRegistry.class)
-            );
+            AutomationPackageManager packageManager;
+            if (localFeaturesEnabled) {
+                // Step Studio: the plans, keywords and parameters of the controller are the ones of the edited
+                // automation package, saved to its files. The manager keeps the ones it deploys apart from them
+                packageManager = AutomationPackageManager.createStudioAutomationPackageManager(
+                    context.require(AutomationPackageAccessor.class),
+                    context.require(FunctionTypeRegistry.class),
+                    context.getResourceManager(),
+                    context.require(AutomationPackageHookRegistry.class),
+                    context.require(AutomationPackageReaderRegistry.class),
+                    automationPackageLocks,
+                    mavenConfigProvider,
+                    maxVersionPerPackage,
+                    context.get(ObjectHookRegistry.class)
+                );
+            } else {
+                packageManager = AutomationPackageManager.createMainAutomationPackageManager(
+                    context.require(AutomationPackageAccessor.class),
+                    context.require(FunctionManager.class),
+                    context.require(FunctionAccessor.class),
+                    context.getPlanAccessor(),
+                    context.getResourceManager(),
+                    context.require(AutomationPackageHookRegistry.class),
+                    context.require(AutomationPackageReaderRegistry.class),
+                    automationPackageLocks,
+                    mavenConfigProvider,
+                    maxVersionPerPackage,
+                    context.get(ObjectHookRegistry.class)
+                );
+            }
 
             File resourcesDir = new File(ResourceManagerControllerPlugin.getResourceDir(context.getConfiguration()));
             isolatedResourcesRoot = new File(resourcesDir, ISOLATED_RESOURCES_FOLDER);
@@ -186,6 +223,7 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
             deleteLeftovers(stagingResourcesRoot);
             packageManager.setIsolatedResourcesRoot(isolatedResourcesRoot);
             packageManager.setStagingResourcesRoot(stagingResourcesRoot);
+            packageManager.setLocalFileDependenciesAllowed(localFeaturesEnabled);
 
             // Only the MAIN manager owns the apResource cache lifecycle (wipe on redeploy/delete).
             packageManager.setApResourceCacheRoot(apResourceCacheRoot);
@@ -243,7 +281,7 @@ public class AutomationPackagePlugin extends AbstractControllerPlugin {
     @Override
     public ExecutionEnginePlugin getExecutionEnginePlugin() {
         return new AutomationPackageExecutionPlugin(automationPackageLocks, packageAccessor,
-            apResourceCacheRoot, automationPackageReaderRegistry);
+            apResourceCacheRoot, automationPackageReaderRegistry, executionNoticeManager);
     }
 
     private static class MavenConfigProviderImpl implements AutomationPackageMavenConfig.ConfigProvider {

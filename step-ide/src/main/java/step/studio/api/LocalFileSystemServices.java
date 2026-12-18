@@ -16,6 +16,8 @@ import step.core.deployment.ControllerServiceException;
 import step.core.filebrowser.DirectoryListing;
 import step.core.filebrowser.FileDescriptor;
 import step.core.filebrowser.FileDescriptors;
+import step.studio.LocalStudioModel;
+import step.studio.StudioUserState;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
@@ -28,6 +30,7 @@ import java.nio.file.Paths;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @jakarta.ws.rs.Path("/local/fs")
 @Tag(name = "Filesystem")
@@ -69,6 +72,15 @@ public class LocalFileSystemServices extends AbstractStepServices {
         }
     }
 
+    /**
+     * @return the directory to start browsing from: the one containing the automation package opened last, otherwise
+     * the home directory
+     */
+    Path getDefaultDirectory() {
+        StudioUserState userState = LocalStudioModel.get().getUserState();
+        return Optional.ofNullable(userState).flatMap(StudioUserState::getLastDirectory).orElse(home);
+    }
+
     @GET
     @jakarta.ws.rs.Path("listDirectory")
     @Produces(MediaType.APPLICATION_JSON)
@@ -84,7 +96,7 @@ public class LocalFileSystemServices extends AbstractStepServices {
 
         Path targetDir;
         try {
-            targetDir = ((pathString != null && !pathString.isBlank()) ? Paths.get(pathString) : home).toAbsolutePath().normalize();
+            targetDir = ((pathString != null && !pathString.isBlank()) ? Paths.get(pathString) : getDefaultDirectory()).toAbsolutePath().normalize();
         } catch (InvalidPathException e) {
             throw new ControllerServiceException(Response.Status.BAD_REQUEST.getStatusCode(), "Invalid path: " + pathString);
         }

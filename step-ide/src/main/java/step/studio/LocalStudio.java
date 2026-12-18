@@ -3,6 +3,7 @@ package step.studio;
 import ch.exense.commons.app.Configuration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import step.automation.packages.AutomationPackageConfiguration;
 import step.core.scheduler.ExecutionScheduler;
 import step.framework.server.ControllerServer;
 
@@ -36,6 +37,11 @@ public class LocalStudio {
             // That's intentional, and the reason why they're called as early as possible.
             cfg.accept(configuration);
         }
+        StudioUserState userState = new StudioUserState(StudioUserState.resolveFile(configuration, System::getenv));
+        logger.info("Keeping the recently opened automation packages and the ports of the Studio in {}", userState.getFile());
+        model.setUserState(userState);
+        StudioPorts.apply(configuration, model.isStudioUiBundled(), userState.getPorts(), StudioPorts::isPortFree,
+            StudioPorts::findFreePort).ifPresent(userState::rememberPort);
         var fileManagerDirectory = Files.createTempDirectory("step-studio-filemanager-");
         String configuredResourcesDirectory = configuration.getProperty("resources.dir");
         if (configuredResourcesDirectory == null || configuredResourcesDirectory.isBlank()) {
@@ -51,6 +57,7 @@ public class LocalStudio {
         configuration.putProperty("ui.resource.root", model.getStudioResourcePath());
         // The schedules of the opened automation package are edited in the IDE, never triggered by it
         configuration.putProperty(ExecutionScheduler.CONFIGURATION_SCHEDULING_ALLOWED, Boolean.FALSE.toString());
+        configuration.putProperty(AutomationPackageConfiguration.CONFIGURATION_KEY_ENABLE_LOCAL_FEATURES, Boolean.TRUE.toString());
         server = new StudioControllerServer(configuration);
         model.setPort(server.getPort());
     }

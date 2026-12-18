@@ -21,18 +21,27 @@
 package step.automation.packages;
 
 import step.attachments.FileResolver;
+import step.automation.packages.accessor.AutomationPackageAccessor;
+import step.core.accessors.AbstractOrganizableObject;
 import step.framework.server.Session;
 import step.resources.ResourceManager;
 
+import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 
+/**
+ * Adds the information shown by the automation package table to its rows.
+ */
 public class AutomationPackageTableTransformer implements BiFunction<AutomationPackageTableRecord, Session<?>, AutomationPackageTableRecord> {
 
     private final ResourceManager resourceManager;
     private final FileResolver fileResolver;
+    private final AutomationPackageAccessor automationPackageAccessor;
 
-    public AutomationPackageTableTransformer(ResourceManager resourceManager) {
+    public AutomationPackageTableTransformer(ResourceManager resourceManager, AutomationPackageAccessor automationPackageAccessor) {
         this.resourceManager = resourceManager;
+        this.automationPackageAccessor = Objects.requireNonNull(automationPackageAccessor, "automationPackageAccessor must not be null");
         fileResolver = new FileResolver(resourceManager);
     }
 
@@ -51,6 +60,18 @@ public class AutomationPackageTableTransformer implements BiFunction<AutomationP
         if (FileResolver.isResource(automationPackage.getAutomationPackageLibraryResource())) {
             String resourceId = FileResolver.resolveResourceId(automationPackage.getAutomationPackageLibraryResource());
             automationPackage.setAutomationPackageLibraryResourceObj(resourceManager.getResource(resourceId));
+        }
+
+        if (automationPackage.isDependency()) {
+            automationPackage.setConsumerNames(automationPackageAccessor.findConsumersOfDependency(automationPackage.getId()).stream()
+                .map(consumer -> consumer.getAttribute(AbstractOrganizableObject.NAME))
+                .collect(Collectors.toList()));
+        } else if (!automationPackage.getAutomationPackageDependencyIds().isEmpty()) {
+            automationPackage.setDependencyNames(automationPackage.getAutomationPackageDependencyIds().stream()
+                .map(automationPackageAccessor::get)
+                .filter(Objects::nonNull)
+                .map(dependency -> dependency.getAttribute(AbstractOrganizableObject.NAME))
+                .collect(Collectors.toList()));
         }
 
         return automationPackage;

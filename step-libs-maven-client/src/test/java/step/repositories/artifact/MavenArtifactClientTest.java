@@ -13,6 +13,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
 public class MavenArtifactClientTest {
 
@@ -266,6 +268,50 @@ public class MavenArtifactClientTest {
         } catch (ArtifactResolutionException e) {
             Assert.assertTrue(e.getMessage(), e.getMessage().startsWith("Failed to resolve version for ch.notexisting.step:notreal-package:jar:LATEST"));
             Assert.assertFalse(e.getMessage(), e.getMessage().contains("could not be accessed"));
+        }
+    }
+
+    @Test
+    public void testCommandLineDefaults() throws Exception {
+        Path workDirectory = Files.createTempDirectory("maven-command-line-defaults-test");
+        try {
+            // A file repository holding one artifact, declared as mirror of Maven Central
+            Path remoteRepository = workDirectory.resolve("remote");
+            Path artifactDirectory = remoteRepository.resolve("ch/exense/test/dependency/1.0.0");
+            Files.createDirectories(artifactDirectory);
+            Files.writeString(artifactDirectory.resolve("dependency-1.0.0.jar"), "content");
+            Path localRepository = workDirectory.resolve("local");
+            String settings = """
+                <settings>
+                    <localRepository>${step.test.localRepository}</localRepository>
+                    <mirrors>
+                        <mirror>
+                            <id>file-mirror</id>
+                            <mirrorOf>central</mirrorOf>
+                            <url>%s</url>
+                        </mirror>
+                    </mirrors>
+                </settings>""".formatted(remoteRepository.toUri());
+            DefaultArtifact artifact = new DefaultArtifact("ch.exense.test", "dependency", "jar", "1.0.0");
+
+            System.setProperty("step.test.localRepository", localRepository.toString());
+            try {
+                // Without the command line defaults, no repository is declared
+                MavenArtifactClient withoutDefaults = new MavenArtifactClient(settings, workDirectory.resolve("unused").toFile(), null, null);
+                Assert.assertThrows(ArtifactResolutionException.class, () -> withoutDefaults.getArtifact(artifact));
+
+                // With them, Maven Central is used through its mirror, and the local repository of the settings
+                MavenArtifactClient withDefaults = new MavenArtifactClient(settings, workDirectory.resolve("unused").toFile(), null, null, true);
+                File resolved = withDefaults.getArtifact(artifact).artifactFile;
+                Assert.assertEquals("content", Files.readString(resolved.toPath()));
+                Assert.assertTrue(resolved.getAbsolutePath(), resolved.toPath().startsWith(localRepository));
+            } finally {
+                System.clearProperty("step.test.localRepository");
+            }
+        } finally {
+            try (Stream<Path> files = Files.walk(workDirectory)) {
+                files.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+            }
         }
     }
 

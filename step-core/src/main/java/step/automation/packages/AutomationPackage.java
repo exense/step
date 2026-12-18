@@ -18,12 +18,15 @@
  ******************************************************************************/
 package step.automation.packages;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import step.commons.activation.Expression;
 import step.core.accessors.AbstractTrackedObject;
 import step.core.entities.EntityConstants;
 import step.core.entities.EntityReference;
 import step.core.objectenricher.EnricheableObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class AutomationPackage extends AbstractTrackedObject implements EnricheableObject {
@@ -53,6 +56,22 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
      * whether the keywords from this package should all be executed locally (i.e. on controller)
      */
     private boolean executeFunctionsLocally;
+
+    public static final String AUTOMATION_PACKAGE_DEPENDENCY_IDS = "automationPackageDependencyIds";
+    public static final String DEPENDENCY_INFO = "dependencyInfo";
+
+    /**
+     * the ids (hex strings) of the automation package dependencies of this package, in declaration order
+     */
+    private List<String> automationPackageDependencyIds = new ArrayList<>();
+    /**
+     * the name of the project to deploy the dependencies of this package in, {@code null} for the project of this package
+     */
+    private String dependenciesProjectName;
+    /**
+     * set only if this package is deployed for the dependencies of other automation packages
+     */
+    private AutomationPackageDependencyInfo dependencyInfo;
 
     public AutomationPackage(AutomationPackageStatus status, String versionName, Expression activationExpression,
                              String automationPackageResource, String automationPackageLibraryResource,
@@ -147,6 +166,57 @@ public class AutomationPackage extends AbstractTrackedObject implements Enrichea
 
     public void setAutomationPackageResource(String automationPackageResource) {
         this.automationPackageResource = automationPackageResource;
+    }
+
+    /**
+     * @return the name of the project the dependencies of this package are deployed in, {@code null} for the project
+     * of this package. It is a deployment parameter, so that the descriptor of the package stays portable
+     */
+    public String getDependenciesProjectName() {
+        return dependenciesProjectName;
+    }
+
+    public void setDependenciesProjectName(String dependenciesProjectName) {
+        this.dependenciesProjectName = dependenciesProjectName;
+    }
+
+    /**
+     * @return the ids (hex strings) of the automation package dependencies of this package, in declaration order.
+     * Declaration order is the lookup priority of their keywords and plans
+     */
+    public List<String> getAutomationPackageDependencyIds() {
+        return automationPackageDependencyIds;
+    }
+
+    /**
+     * @param automationPackageDependencyIds the ids of the automation package dependencies, in declaration order.
+     *                                       {@code null} means none
+     */
+    public void setAutomationPackageDependencyIds(List<String> automationPackageDependencyIds) {
+        this.automationPackageDependencyIds = automationPackageDependencyIds == null ? new ArrayList<>() : new ArrayList<>(automationPackageDependencyIds);
+    }
+
+    /**
+     * @return the identity of this automation package if it is deployed for the dependencies of other automation
+     * packages, {@code null} for a regular automation package
+     */
+    public AutomationPackageDependencyInfo getDependencyInfo() {
+        return dependencyInfo;
+    }
+
+    /**
+     * @param dependencyInfo the identity of this automation package dependency, or {@code null} for a regular one
+     */
+    public void setDependencyInfo(AutomationPackageDependencyInfo dependencyInfo) {
+        this.dependencyInfo = dependencyInfo;
+    }
+
+    /**
+     * @return true if this automation package is deployed for the dependencies of other automation packages
+     */
+    @JsonIgnore
+    public boolean isDependency() {
+        return dependencyInfo != null;
     }
 
     public String getAutomationPackageResourceRevision() {

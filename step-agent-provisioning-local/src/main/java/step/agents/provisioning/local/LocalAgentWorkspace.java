@@ -38,12 +38,13 @@ import java.nio.file.Path;
  *   <li>{@code agents/} and {@code libraries/} — the agents themselves, extracted from the CLI or installed with npm
  *       on first use, and the libraries sent to them. <b>Kept</b> across runs: re-extracting 20 MB or re-running an
  *       npm install on every execution would make the local execution needlessly slow.</li>
- *   <li>{@code agent-*} — one throw-away directory per running agent, deleted when it is stopped.</li>
- *   <li>{@code grid-*} — the file manager of the embedded grid, deleted when the grid is stopped.</li>
+ *   <li>{@code agent-<type>-<pid>-*} — one throw-away directory per running agent, deleted when it is stopped.</li>
+ *   <li>{@code grid-<pid>-*} — the file manager of the embedded grid, deleted when the grid is stopped.</li>
  * </ul>
  * A CLI killed with a SIGKILL, or a developer closing the terminal, never gets the chance to clean up, so the
  * throw-away directories left over by a previous run are swept when the workspace is created rather than being left
- * to accumulate. This mirrors what {@code AgentForker.cleanupStaleForkedAgentFiles} does for forked agents. The
+ * to accumulate. Several Studios and CLI runs can use the workspace at the same time, so the run directories hold the
+ * id of the process that created them, and only the ones of ended processes are swept. This mirrors what {@code AgentForker.cleanupStaleForkedAgentFiles} does for forked agents. The
  * installed agents and libraries are of course not swept.
  */
 public class LocalAgentWorkspace {
@@ -54,6 +55,7 @@ public class LocalAgentWorkspace {
     private static final String GRID_DIRECTORY_PREFIX = "grid-";
     private static final String INSTALLED_AGENTS_DIRECTORY_NAME = "agents";
     private static final String INSTALLED_LIBRARIES_DIRECTORY_NAME = "libraries";
+    private static final long CURRENT_PROCESS_ID = ProcessHandle.current().pid();
 
     private final Path root;
 
@@ -72,15 +74,14 @@ public class LocalAgentWorkspace {
     }
 
     /**
-     * Removes the throw-away directories left behind by a previous run. Any directory found here at this point
-     * belongs to a run which is over: the CLI is a short lived process which cleans its own directories up as it
-     * stops the agents and the grid they belong to.
+     * Removes the throw-away directories left behind by the runs which are over. The directories of the processes
+     * still running, e.g. another Studio, are kept.
      */
     private void sweepStaleRunDirectories() {
         try (DirectoryStream<Path> staleDirectories = Files.newDirectoryStream(root, path -> {
             String name = path.getFileName().toString();
             return (name.startsWith(AGENT_DIRECTORY_PREFIX) || name.startsWith(GRID_DIRECTORY_PREFIX))
-                && Files.isDirectory(path);
+                && Files.isDirectory(path) && !isOfRunningProcess(name);
         })) {
             for (Path staleDirectory : staleDirectories) {
                 logger.info("Removing the directory {} left over by a previous run.", staleDirectory);
@@ -99,12 +100,30 @@ public class LocalAgentWorkspace {
     }
 
     /**
+     * Tells whether a run directory belongs to a process which is still running. The process id is the part of the
+     * name before the random suffix. A directory without one, named by an older version, belongs to no process. If
+     * the system reuses the id of an ended process, its directories are only swept once that other process ends too.
+     */
+    private static boolean isOfRunningProcess(String runDirectoryName) {
+        String[] parts = runDirectoryName.split("-");
+        if (parts.length < 3) {
+            return false;
+        }
+        try {
+            long pid = Long.parseLong(parts[parts.length - 2]);
+            return ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /**
      * Creates a dedicated, empty directory for one running agent.
      *
      * @param agentType the agent type, to make the directory recognizable while the CLI runs
      */
     public Path createAgentRunDirectory(String agentType) throws IOException {
-        return Files.createTempDirectory(root, AGENT_DIRECTORY_PREFIX + agentType + "-");
+        return Files.createTempDirectory(root, AGENT_DIRECTORY_PREFIX + agentType + "-" + CURRENT_PROCESS_ID + "-");
     }
 
     /**
@@ -112,7 +131,7 @@ public class LocalAgentWorkspace {
      * the grid sends to the agents.
      */
     public Path createGridRunDirectory() throws IOException {
-        return Files.createTempDirectory(root, GRID_DIRECTORY_PREFIX);
+        return Files.createTempDirectory(root, GRID_DIRECTORY_PREFIX + CURRENT_PROCESS_ID + "-");
     }
 
     /**

@@ -61,12 +61,15 @@ public class LocalStudioModel implements ExecutionDiversion {
     private ResourceManagerImpl resourceManager;
     private StudioDelegator delegator;
     private Path currentAutomationPackageDirectory;
+    private AutomationPackageYamlFragmentManager currentFragmentManager;
     private volatile List<String> currentAutomationPackageWarnings = List.of();
+    private volatile StudioAutomationPackageDependencyManager dependencyManager;
     private FileResolver fileResolver;
     private CompletableFuture<Void> startupAwaitFuture;
     private CompletableFuture<Void> shutdownAwaitFuture;
     private String studioResourcePath = "dist/step-ide"; // must neither start, nor end, with a slash; Overridden in the EE variant.
     private int port = ControllerServer.DEFAULT_PORT; // the port of the Studio backend, set from its configuration by LocalStudio
+    private StudioUserState userState;
 
 
     public int getPort() {
@@ -84,12 +87,31 @@ public class LocalStudioModel implements ExecutionDiversion {
         return StepConnectionInfo.local(port);
     }
 
+    /**
+     * @return the state kept for the user between runs, {@code null} before the Studio backend is created
+     */
+    public StudioUserState getUserState() {
+        return userState;
+    }
+
+    public void setUserState(StudioUserState userState) {
+        this.userState = Objects.requireNonNull(userState, "userState must not be null");
+    }
+
     public String getStudioResourcePath() {
         return studioResourcePath;
     }
 
     public void setStudioResourcePath(String studioResourcePath) {
         this.studioResourcePath = Objects.requireNonNull(studioResourcePath, "studioResourcePath must not be null");
+    }
+
+    /**
+     * @return whether the UI is bundled and served by the Studio backend. Otherwise, the Studio runs in development
+     * mode and the frontend development server serves the UI.
+     */
+    public boolean isStudioUiBundled() {
+        return LocalStudioModel.class.getResource("/" + studioResourcePath + "/index.html") != null;
     }
 
     public static LocalStudioModel get() {
@@ -146,11 +168,19 @@ public class LocalStudioModel implements ExecutionDiversion {
         }
         fragmentManager.setProperties(properties);
         var automationPackageCollectionFactory = new AutomationPackageCollectionFactory(new Properties(), fragmentManager);
+        List<String> dependencyWarnings = (dependencyManager == null) ? List.of()
+            : dependencyManager.deployDependencies(fragmentManager, automationPackageCollectionFactory);
         CurrentlyOpenedAutomationPackageCollectionFactory.getInstance().setCurrentFactory(automationPackageCollectionFactory);
         this.currentAutomationPackageDirectory = apDir.toAbsolutePath().normalize();
+        this.currentFragmentManager = fragmentManager;
         this.fileResolver.setUnprefixedRoot(apDir);
-        this.currentAutomationPackageWarnings = List.copyOf(AutomationPackageProjectInspector.inspect(apDir));
+        List<String> warnings = new ArrayList<>(AutomationPackageProjectInspector.inspect(apDir));
+        warnings.addAll(dependencyWarnings);
+        this.currentAutomationPackageWarnings = List.copyOf(warnings);
         currentAutomationPackageWarnings.forEach(logger::warn);
+        if (userState != null) {
+            userState.addRecentAutomationPackage(currentAutomationPackageDirectory, getCurrentAutomationPackageName());
+        }
     }
 
     private Path findAutomationPackageDescriptorPath(Path apDirectory) {
@@ -267,7 +297,19 @@ public class LocalStudioModel implements ExecutionDiversion {
     public void closeCurrentAutomationPackage() {
         CurrentlyOpenedAutomationPackageCollectionFactory.getInstance().setCurrentFactory(null);
         this.currentAutomationPackageDirectory = null;
+        this.currentFragmentManager = null;
         this.currentAutomationPackageWarnings = List.of();
+        if (dependencyManager != null) {
+            dependencyManager.undeployDependencies();
+        }
+    }
+
+    /**
+     * Sets the manager deploying the automation package dependencies of the open packages. Without it, the
+     * dependencies are not shown
+     */
+    public void setDependencyManager(StudioAutomationPackageDependencyManager dependencyManager) {
+        this.dependencyManager = dependencyManager;
     }
 
     /**
@@ -317,6 +359,56 @@ public class LocalStudioModel implements ExecutionDiversion {
         return executionId;
     }
 
+    /**
+     * @return the dependencies declared by the open package, in declaration order, with the result of their deployment
+     */
+    public List<StudioDependency> getCurrentAutomationPackageDependencies() {
+        requireCurrentAutomationPackageDirectory();
+        return (dependencyManager == null) ? List.of() : dependencyManager.getDependencies();
+    }
+
+    /**
+     * Adds a dependency to the descriptor of the open package, and reloads the package to deploy its dependencies.
+     *
+     * @param libraryReference the library, {@code null} or blank for none
+     * @throws IllegalArgumentException if a source is invalid
+     */
+    public synchronized void addDependency(String packageReference, String libraryReference) throws Exception {
+        requireCurrentFragmentManager().addDependency(packageReference, libraryReference);
+        reloadCurrentAutomationPackage();
+    }
+
+    /**
+     * Replaces a dependency of the descriptor of the open package, and reloads the package to deploy its dependencies.
+     *
+     * @param index the position of the dependency, see {@link StudioDependency#index()}
+     * @throws IllegalArgumentException if the index or a source is invalid
+     */
+    public synchronized void replaceDependency(int index, String packageReference, String libraryReference) throws Exception {
+        requireCurrentFragmentManager().replaceDependency(index, packageReference, libraryReference);
+        reloadCurrentAutomationPackage();
+    }
+
+    /**
+     * Removes a dependency from the descriptor of the open package, and reloads the package to deploy its dependencies.
+     *
+     * @param index the position of the dependency, see {@link StudioDependency#index()}
+     * @throws IllegalArgumentException if the index is invalid
+     */
+    public synchronized void removeDependency(int index) throws Exception {
+        requireCurrentFragmentManager().removeDependency(index);
+        reloadCurrentAutomationPackage();
+    }
+
+    private AutomationPackageYamlFragmentManager requireCurrentFragmentManager() {
+        requireCurrentAutomationPackageDirectory();
+        return Objects.requireNonNull(currentFragmentManager, "No fragment manager for the open automation package");
+    }
+
+    private void reloadCurrentAutomationPackage() throws Exception {
+        useAutomationPackageDirectory(requireCurrentAutomationPackageDirectory(), false);
+    }
+
     public Path requireCurrentAutomationPackageDirectory() {
         Path apDir = currentAutomationPackageDirectory;
         if (apDir == null) {
@@ -355,6 +447,9 @@ public class LocalStudioModel implements ExecutionDiversion {
 
     public void onShutdown() {
         logger.info("Shutting down, performing cleanup tasks");
+        if (dependencyManager != null) {
+            dependencyManager.undeployDependencies();
+        }
         for (Path directory : directoriesToCleanupOnShutdown) {
             if (!Files.isDirectory(directory)) {
                 logger.warn("Directory {} is not a usable directory, unable to cleanup", directory.toAbsolutePath());

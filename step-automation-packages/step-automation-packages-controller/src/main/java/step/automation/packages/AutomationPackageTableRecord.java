@@ -22,9 +22,13 @@ package step.automation.packages;
 
 import step.resources.Resource;
 
+import java.util.List;
+
 public class AutomationPackageTableRecord extends AutomationPackage {
     private Resource automationPackageResourceObj;
     private Resource automationPackageLibraryResourceObj;
+    private List<String> consumerNames;
+    private List<String> dependencyNames;
 
     public AutomationPackageTableRecord() {
     }
@@ -43,5 +47,29 @@ public class AutomationPackageTableRecord extends AutomationPackage {
 
     public void setAutomationPackageLibraryResourceObj(Resource automationPackageLibraryResourceObj) {
         this.automationPackageLibraryResourceObj = automationPackageLibraryResourceObj;
+    }
+
+    /**
+     * @return for an automation package dependency, the names of the automation packages declaring it, in all projects.
+     * {@code null} for a regular automation package
+     */
+    public List<String> getConsumerNames() {
+        return consumerNames;
+    }
+
+    public void setConsumerNames(List<String> consumerNames) {
+        this.consumerNames = consumerNames;
+    }
+
+    /**
+     * @return for an automation package declaring dependencies, their names in declaration order. {@code null} if it
+     * declares none
+     */
+    public List<String> getDependencyNames() {
+        return dependencyNames;
+    }
+
+    public void setDependencyNames(List<String> dependencyNames) {
+        this.dependencyNames = dependencyNames;
     }
 }

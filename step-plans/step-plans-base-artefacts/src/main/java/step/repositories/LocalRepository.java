@@ -18,9 +18,11 @@
  ******************************************************************************/
 package step.repositories;
 
+import step.core.AbstractContext;
 import step.core.accessors.AbstractOrganizableObject;
 import step.core.artefacts.AbstractArtefact;
 import step.core.execution.ExecutionContext;
+import step.core.execution.ExecutionContextBindings;
 import step.core.objectenricher.ObjectPredicate;
 import step.core.plans.Plan;
 import step.core.plans.PlanAccessor;
@@ -35,10 +37,17 @@ public class LocalRepository extends AbstractRepository {
 
     private final PlanAccessor planAccessor;
     private final TestSetTestRunsParser testSetTestRunsParser;
+    private final AbstractContext lookupContext;
 
-    public LocalRepository(PlanAccessor planAccessor, ExpressionHandler expressionHandler) {
+    /**
+     * @param lookupContext gives the {@link step.automation.packages.accessor.AutomationPackageAccessor}, read at each
+     *                      request, to find the plans called by a test set as an execution would: those of its
+     *                      automation package and of its dependencies. {@code null} if there is none
+     */
+    public LocalRepository(PlanAccessor planAccessor, ExpressionHandler expressionHandler, AbstractContext lookupContext) {
         super(Set.of(RepositoryObjectReference.PLAN_ID));
         this.planAccessor = planAccessor;
+        this.lookupContext = lookupContext;
         testSetTestRunsParser = new TestSetTestRunsParser(planAccessor, expressionHandler);
     }
 
@@ -60,7 +69,8 @@ public class LocalRepository extends AbstractRepository {
         String planId = getPlanId(repositoryParameters);
         Plan plan = planAccessor.get(planId);
 
-        testSetStatusOverview.setRuns(testSetTestRunsParser.getTestRuns(plan, objectPredicate));
+        Map<String, Object> bindings = (lookupContext != null) ? ExecutionContextBindings.forCallsOf(plan, lookupContext) : null;
+        testSetStatusOverview.setRuns(testSetTestRunsParser.getTestRuns(plan, objectPredicate, bindings));
         return testSetStatusOverview;
     }
 

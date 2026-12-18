@@ -98,6 +98,13 @@ public class AutomationPackageManager {
     private final int maxParallelVersionsPerPackage;
     private final ObjectHookRegistry objectHookRegistry;
 
+    private final AutomationPackageDependencyManager dependencyManager;
+    private AutomationPackageDependencyParametersProvider dependencyParametersProvider = AutomationPackageDependencyParametersProvider.DEFAULT;
+    /**
+     * Local paths of dependencies are only allowed for local use: local executions and Step Studio
+     */
+    private boolean localFileDependenciesAllowed;
+
     /**
      * Materialisation cache root for {@code apResource:} files. It is passed to the manager to handle cleanup only,
      * the materialization itself is handled by the {@code FileResolver}
@@ -157,6 +164,8 @@ public class AutomationPackageManager {
         this.linkedAutomationPackagesFinder = new LinkedAutomationPackagesFinder(this.resourceManager, this.automationPackageAccessor);
         this.maxParallelVersionsPerPackage = maxParallelVersionsPerPackage;
         this.objectHookRegistry = objectHookRegistry;
+        this.dependencyManager = new AutomationPackageDependencyManager(this, automationPackageAccessor);
+        this.localFileDependenciesAllowed = operationMode == AutomationPackageOperationMode.LOCAL;
 
         this.providersResolver = new DefaultProvidersResolver(automationPackageReaderRegistry, resourceManager);
         this.automationPackageResourceManager = createAutomationPackageResourceManager();
@@ -184,7 +193,8 @@ public class AutomationPackageManager {
                                                                                PlanAccessor planAccessor,
                                                                                ResourceManager resourceManager,
                                                                                AutomationPackageReaderRegistry automationPackageReaderRegistry,
-                                                                               AutomationPackageHookRegistry hookRegistry) {
+                                                                               AutomationPackageHookRegistry hookRegistry,
+                                                                               AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider) {
         Map<String, Object> extensions = new HashMap<>();
         hookRegistry.onLocalAutomationPackageManagerCreate(extensions);
 
@@ -198,7 +208,7 @@ public class AutomationPackageManager {
             extensions,
             hookRegistry, automationPackageReaderRegistry,
             new AutomationPackageLocks(DEFAULT_READLOCK_TIMEOUT_SECONDS),
-            null, -1, null
+            mavenConfigProvider, -1, null
         );
         automationPackageManager.isIsolated = true;
         return automationPackageManager;
@@ -284,6 +294,41 @@ public class AutomationPackageManager {
     }
 
     /**
+     * Creates the main automation package manager of Step Studio. Its plans, keywords and hook entities (e.g.
+     * parameters) are kept in memory, apart from the collections of the controller. In the Studio, these collections
+     * are the ones of the automation package being edited, saved to its files. The automation packages and their
+     * resources are the ones of the controller: its services and tables find the deployed automation packages, e.g.
+     * the dependencies of the edited automation package.
+     */
+    public static AutomationPackageManager createStudioAutomationPackageManager(AutomationPackageAccessor accessor,
+                                                                                FunctionTypeRegistry functionTypeRegistry,
+                                                                                ResourceManager resourceManager,
+                                                                                AutomationPackageHookRegistry hookRegistry,
+                                                                                AutomationPackageReaderRegistry automationPackageReaderRegistry,
+                                                                                AutomationPackageLocks locks,
+                                                                                AutomationPackageMavenConfig.ConfigProvider mavenConfigProvider,
+                                                                                int maxParallelVersionsPerPackage, ObjectHookRegistry objectHookRegistry) {
+        Map<String, Object> extensions = new HashMap<>();
+        // The hook entities are kept in memory, like in an isolated manager
+        hookRegistry.onIsolatedAutomationPackageManagerCreate(extensions);
+        InMemoryFunctionAccessorImpl functionAccessor = new InMemoryFunctionAccessorImpl();
+        return new AutomationPackageManager(
+            AutomationPackageOperationMode.MAIN, accessor,
+            new FunctionManagerImpl(functionAccessor, functionTypeRegistry),
+            functionAccessor,
+            new InMemoryPlanAccessor(),
+            resourceManager,
+            extensions,
+            hookRegistry,
+            automationPackageReaderRegistry,
+            locks,
+            mavenConfigProvider,
+            maxParallelVersionsPerPackage,
+            objectHookRegistry
+        );
+    }
+
+    /**
      * Creates the automation package manager for isolated (not persisted) execution. Based on in-memory accessors
      * for plans and keywords.
      *
@@ -297,8 +342,11 @@ public class AutomationPackageManager {
      * @return the automation manager with in-memory accessors for plans and keywords
      */
     public AutomationPackageManager createIsolated(ObjectId isolatedContextId, String sharedContextId, FunctionTypeRegistry functionTypeRegistry, FunctionAccessor mainFunctionAccessor) {
-        return createIsolatedAutomationPackageManager(isolatedContextId, sharedContextId, functionTypeRegistry, mainFunctionAccessor, getAutomationPackageReaderRegistry(),
+        AutomationPackageManager isolatedManager = createIsolatedAutomationPackageManager(isolatedContextId, sharedContextId, functionTypeRegistry, mainFunctionAccessor, getAutomationPackageReaderRegistry(),
             automationPackageHookRegistry, mavenConfigProvider, isolatedResourcesRoot, stagingResourcesRoot);
+        // The isolated executions of a manager accepting local dependencies (Step Studio) accept them too
+        isolatedManager.setLocalFileDependenciesAllowed(localFileDependenciesAllowed);
+        return isolatedManager;
     }
 
     public void setIsolatedResourcesRoot(File isolatedResourcesRoot) {
@@ -327,8 +375,67 @@ public class AutomationPackageManager {
         return this.getAutomationPackageById(id, objectPredicate);
     }
 
+    /**
+     * @param automationPackageId the id of an automation package, readable in the context of the predicate
+     * @param objectPredicate     the read access
+     * @return the dependencies of this automation package that are readable in this context, in declaration order
+     */
+    public List<AutomationPackage> getDependencies(ObjectId automationPackageId, ObjectPredicate objectPredicate) {
+        Objects.requireNonNull(objectPredicate, "objectPredicate must not be null");
+        AutomationPackage automationPackage = getAutomationPackageById(automationPackageId, objectPredicate);
+        return automationPackage.getAutomationPackageDependencyIds().stream()
+            .map(automationPackageAccessor::get)
+            .filter(Objects::nonNull)
+            .filter(objectPredicate)
+            // Not Stream.toList(): the REST services fail to serialize its immutable list
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * @param dependencyId    the id of an automation package dependency, readable in the context of the predicate
+     * @param objectPredicate the read access
+     * @return the automation packages declaring it, readable in this context. A dependency of a global project may also
+     * be declared by automation packages of other projects, which are not returned
+     */
+    public List<AutomationPackage> getConsumers(ObjectId dependencyId, ObjectPredicate objectPredicate) {
+        Objects.requireNonNull(objectPredicate, "objectPredicate must not be null");
+        getAutomationPackageById(dependencyId, objectPredicate);
+        return automationPackageAccessor.findConsumersOfDependency(dependencyId).stream()
+            .filter(objectPredicate)
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Deploys automation package dependencies without the automation package declaring them, each on its own: a
+     * failing dependency does not stop the others. Step Studio uses it to show the dependencies of the automation
+     * package being edited. No automation package stores their ids: {@link #deleteUnusedDependencies} deletes them.
+     *
+     * @param declarations the dependencies to deploy
+     * @param parameters   the deployment parameters of the automation package declaring them
+     * @return one result per declaration, in declaration order
+     */
+    public List<AutomationPackageDependencyDeployment> deployDependencies(List<AutomationPackageDependencyDeclaration> declarations,
+                                                                        AutomationPackageUpdateParameter parameters) {
+        return dependencyManager.deployDependencies(declarations, parameters);
+    }
+
+    /**
+     * Deletes the given automation package dependencies that no automation package declares anymore. A dependency used
+     * by running executions is deleted once they are done.
+     *
+     * @param dependencyIds the ids (hex strings) of the automation package dependencies to check
+     */
+    public void deleteUnusedDependencies(Collection<String> dependencyIds) {
+        dependencyManager.deleteUnusedDependencies(dependencyIds);
+    }
+
+    /**
+     * @return the regular automation package with the given name. Automation package dependencies are not found by
+     * name. They are identified by their package and library, and several of them may have the same name
+     */
     public AutomationPackage getAutomationPackageByName(String name, ObjectPredicate objectPredicate) {
-        Stream<AutomationPackage> stream = StreamSupport.stream(automationPackageAccessor.findManyByAttributes(Map.of(AbstractOrganizableObject.NAME, name)), false);
+        Stream<AutomationPackage> stream = StreamSupport.stream(automationPackageAccessor.findManyByAttributes(Map.of(AbstractOrganizableObject.NAME, name)), false)
+            .filter(automationPackage -> !automationPackage.isDependency());
         if (objectPredicate != null) {
             stream = stream.filter(objectPredicate);
         }
@@ -350,19 +457,83 @@ public class AutomationPackageManager {
      */
     public void removeAutomationPackage(ObjectId id, String actorUser, ObjectPredicate objectPredicate, WriteAccessValidator writeAccessValidator) throws AutomationPackageManagerException {
         AutomationPackage automationPackage = getAutomationPackageById(id, objectPredicate);
+        if (automationPackage.isDependency()) {
+            throw new AutomationPackageManagerException("The automation package " + getLogRepresentation(automationPackage)
+                + " is a dependency of other automation packages. It is deleted with the last automation package declaring it.");
+        }
         checkAccess(automationPackage, writeAccessValidator);
+        if (!tryDeleteAutomationPackage(automationPackage, actorUser, writeAccessValidator)) {
+            throw new AutomationPackageManagerException("Automation package cannot be removed while executions using it are running.");
+        }
+        dependencyManager.deleteUnusedDependencies(automationPackage.getAutomationPackageDependencyIds());
+    }
+
+    /**
+     * @return false if executions using the automation package are running, true once it is deleted
+     */
+    private boolean tryDeleteAutomationPackage(AutomationPackage automationPackage, String actorUser, WriteAccessValidator writeAccessValidator) {
         String automationPackageId = automationPackage.getId().toHexString();
         if (automationPackageLocks.tryWriteLock(automationPackageId)) {
             try {
                 deleteAutomationPackageEntities(automationPackage, null, actorUser, writeAccessValidator);
                 automationPackageAccessor.remove(automationPackage.getId());
-                log.info("Automation package ({}) has been removed", id);
+                log.info("Automation package ({}) has been removed", automationPackageId);
+                return true;
             } finally {
                 automationPackageLocks.releaseAndRemoveLock(automationPackageId);
             }
         } else {
-            throw new AutomationPackageManagerException("Automation package cannot be removed while executions using it are running.");
+            return false;
         }
+    }
+
+    /**
+     * Deletes an automation package dependency as housekeeping, without access checks. Only called once no automation
+     * package declares it anymore.
+     *
+     * @return false if executions using it are running, true once it is deleted
+     */
+    boolean tryDeleteAutomationPackageDependency(AutomationPackage dependency) {
+        if (!dependency.isDependency()) {
+            throw new IllegalArgumentException(getLogRepresentation(dependency) + " is not an automation package dependency");
+        }
+        return tryDeleteAutomationPackage(dependency, null, WriteAccessValidator.NO_CHECKS_VALIDATOR);
+    }
+
+    /**
+     * Runs the task in the background, once no execution uses the given automation package anymore
+     */
+    void runWhenNotUsedByExecutions(ObjectId automationPackageId, Runnable task) {
+        delayedUpdateExecutor.submit(() -> {
+            String id = automationPackageId.toHexString();
+            // Waiting for the write lock means waiting for the read locks of the running executions
+            automationPackageLocks.writeLock(id);
+            automationPackageLocks.writeUnlock(id);
+            task.run();
+        });
+    }
+
+    public AutomationPackageDependencyParametersProvider getDependencyParametersProvider() {
+        return dependencyParametersProvider;
+    }
+
+    /**
+     * @param dependencyParametersProvider provides the parameters to reuse or deploy dependencies, e.g. their project
+     */
+    public void setDependencyParametersProvider(AutomationPackageDependencyParametersProvider dependencyParametersProvider) {
+        this.dependencyParametersProvider = Objects.requireNonNull(dependencyParametersProvider, "dependencyParametersProvider must not be null");
+    }
+
+    public boolean isLocalFileDependenciesAllowed() {
+        return localFileDependenciesAllowed;
+    }
+
+    /**
+     * @param localFileDependenciesAllowed true to accept dependencies declared with a local path. Only for local use:
+     *                                     local executions and Step Studio
+     */
+    public void setLocalFileDependenciesAllowed(boolean localFileDependenciesAllowed) {
+        this.localFileDependenciesAllowed = localFileDependenciesAllowed;
     }
 
     public File getApResourceCacheRoot() {
@@ -440,13 +611,31 @@ public class AutomationPackageManager {
         String packageFileName = null;
         AtomicBoolean isRunningAsync = new AtomicBoolean(false);
         AtomicReference<AutomationPackageStaging> staging = new AtomicReference<>(null);
+        AutomationPackageDependencyManager.ResolvedDependencies resolvedDependencies = null;
         try (AutomationPackageArchive automationPackageArchive = automationPackageProvider.getAutomationPackageArchive()) {
             packageFileName = automationPackageArchive.getOriginalFileName();
             AutomationPackage newPackage;
             AutomationPackageContent packageContent = readAutomationPackage(automationPackageArchive, parameters.versionName);
             packageName = packageContent.getName();
+            boolean deployingDependency = parameters.dependencyInfo != null;
 
-            AutomationPackage oldPackage = findOldPackage(parameters.explicitOldId, parameters.objectPredicate, packageContent);
+            AutomationPackage oldPackage;
+            if (!deployingDependency) {
+                // A regular automation package is found by its explicit id or by its name. The search by name skips
+                // the automation package dependencies
+                oldPackage = findOldPackage(parameters.explicitOldId, parameters.objectPredicate, packageContent);
+                if (oldPackage != null && oldPackage.isDependency()) {
+                    throw new AutomationPackageManagerException("The automation package " + getLogRepresentation(oldPackage)
+                        + " is a dependency of other automation packages and cannot be updated directly.");
+                }
+            } else if (parameters.reloading) {
+                // An automation package dependency is only updated when its resources are reloaded, by its explicit id
+                oldPackage = getAutomationPackageById(parameters.explicitOldId, parameters.objectPredicate);
+            } else {
+                // Otherwise an automation package dependency is always created: an existing one is reused instead of
+                // updated, by the dependency manager
+                oldPackage = null;
+            }
 
             if (!parameters.allowUpdate && oldPackage != null) {
                 throw new AutomationPackageManagerException("Automation package '" + packageContent.getName() + "' already exists");
@@ -457,7 +646,7 @@ public class AutomationPackageManager {
 
             //Implement limit on parallel deployments of multiple version of the same AP (based on its base name, i.e. without AP version appended to it)
             //Limit is only applied for a value greater than 0
-            if (maxParallelVersionsPerPackage > 0 && !parameters.reloading) {
+            if (maxParallelVersionsPerPackage > 0 && !parameters.reloading && !deployingDependency) {
                 List<AutomationPackage> otherVersions = findOtherVersionsOfPackage(Optional.ofNullable(oldPackage).map(AbstractIdentifiableObject::getId).orElse(null), parameters.objectPredicate, packageContent);
                 if (otherVersions.size() >= maxParallelVersionsPerPackage) {
                     throw new AutomationPackageManagerException("The maximum number of parallel versions (" + maxParallelVersionsPerPackage + ") is reached for the package '" + packageContent.getBaseName() + "'. You must clean up older versions of this package before deploying new ones, or contact your administrator to increase this limit.");
@@ -495,6 +684,16 @@ public class AutomationPackageManager {
             );
             packageName = newPackage.getAttribute(AbstractOrganizableObject.NAME);
             packageId = newPackage.getId().toHexString();
+            newPackage.setDependencyInfo(parameters.dependencyInfo);
+
+            if (deployingDependency) {
+                if (!packageContent.getDependencies().isEmpty()) {
+                    log.warn("The dependencies declared by the automation package dependency '{}' are ignored: only direct dependencies are resolved.", packageName);
+                }
+            } else {
+                resolvedDependencies = dependencyManager.resolveDependencies(packageContent, parameters);
+                newPackage.setAutomationPackageDependencyIds(resolvedDependencies.getDependencyIds());
+            }
 
             // prepare staging collections
             staging.set(createStaging());
@@ -502,7 +701,7 @@ public class AutomationPackageManager {
             if (parameters.enricher != null) {
                 enrichers.add(parameters.enricher);
             }
-            enrichers.add(new AutomationPackageLinkEnricher(packageId));
+            enrichers.add(new AutomationPackageLinkEnricher(packageId, newPackage.isDependency()));
 
             // we enrich all included entities with automation package id
             ObjectEnricher enricherForIncludedEntities = ObjectEnricherComposer.compose(enrichers);
@@ -536,7 +735,7 @@ public class AutomationPackageManager {
             if (oldPackage == null || !parameters.async || immediateWriteLock) {
                 //If not async or if it's a new package, we synchronously wait on a write lock and update
                 log.info("Updating the automation package '{}':{} synchronously, any running executions on this package will delay the update.", packageName, packageId);
-                ObjectId result = performUpdateTasks(parameters, oldPackage, newPackage, packageContent, staging.get(), enricherForIncludedEntities, apForReload, packageResource.get(), libraryResource.get(), isRunningAsync.get(), immediateWriteLock);
+                ObjectId result = performUpdateTasks(parameters, oldPackage, newPackage, packageContent, staging.get(), enricherForIncludedEntities, apForReload, packageResource.get(), libraryResource.get(), isRunningAsync.get(), immediateWriteLock, resolvedDependencies);
                 Set<String> warnings = getWarnings(parameters, conflictingAutomationPackages);
                 return new AutomationPackageUpdateResult(oldPackage == null ? AutomationPackageUpdateStatus.CREATED : AutomationPackageUpdateStatus.UPDATED, result, conflictingAutomationPackages, warnings);
             } else {
@@ -544,8 +743,9 @@ public class AutomationPackageManager {
                 log.info("Updating the automation package '{}':{} asynchronously due to running execution(s).", packageName, packageId);
                 // update asynchronously
                 isRunningAsync.set(true);
+                AutomationPackageDependencyManager.ResolvedDependencies dependenciesOfDelayedUpdate = resolvedDependencies;
                 delayedUpdateExecutor.submit(() -> {
-                    performUpdateTasks(parameters, oldPackage, newPackage, packageContent, staging.get(), enricherForIncludedEntities, apForReload, packageResource.get(), libraryResource.get(), isRunningAsync.get(), immediateWriteLock);
+                    performUpdateTasks(parameters, oldPackage, newPackage, packageContent, staging.get(), enricherForIncludedEntities, apForReload, packageResource.get(), libraryResource.get(), isRunningAsync.get(), immediateWriteLock, dependenciesOfDelayedUpdate);
                 });
                 Set<String> warnings = getWarnings(parameters, conflictingAutomationPackages);
                 return new AutomationPackageUpdateResult(
@@ -557,6 +757,9 @@ public class AutomationPackageManager {
         } catch (Throwable e) {
             String packageDescription = describePackage(packageName, packageId, packageFileName);
             log.error("Error while updating the automation package{}.", packageDescription, e);
+            if (resolvedDependencies != null) {
+                resolvedDependencies.rollback();
+            }
             handleAutomationPackageDeploymentErrors(parameters, packageName, packageId, packageResource.get(), libraryResource.get());
             throw (e instanceof AutomationPackageManagerException) ? (AutomationPackageManagerException) e : new AutomationPackageManagerException("Unable to update the automation package" + packageDescription + ".", e, true);
         } finally {
@@ -569,7 +772,8 @@ public class AutomationPackageManager {
     private ObjectId performUpdateTasks(AutomationPackageUpdateParameter parameters, AutomationPackage oldPackage, AutomationPackage newPackage,
                                         AutomationPackageContent packageContent, AutomationPackageStaging staging, ObjectEnricher enricherForIncludedEntities,
                                         Set<ObjectId> apForReload, Resource packageResource, Resource libraryResource,
-                                        boolean isRunningAsync, boolean alreadyLocked) {
+                                        boolean isRunningAsync, boolean alreadyLocked,
+                                        AutomationPackageDependencyManager.ResolvedDependencies resolvedDependencies) {
         try {
             ObjectId automationPackageId;
             try {
@@ -582,6 +786,15 @@ public class AutomationPackageManager {
                     releaseWriteLock(newPackage);
                 }
             }
+            if (resolvedDependencies != null) {
+                resolvedDependencies.release();
+            }
+            // Delete the dependencies the old package declared and the new one doesn't, unless other packages declare them
+            if (oldPackage != null) {
+                List<String> removedDependencies = new ArrayList<>(oldPackage.getAutomationPackageDependencyIds());
+                removedDependencies.removeAll(newPackage.getAutomationPackageDependencyIds());
+                dependencyManager.deleteUnusedDependencies(removedDependencies);
+            }
             //Reload linked packaged if not already in a reloading state. Also, cleanup unused and outdated revision of the resources
             if (!parameters.reloading) {
                 reloadRelatedAutomationPackages(apForReload, parameters);
@@ -593,6 +806,9 @@ public class AutomationPackageManager {
         } catch (Exception e) {
             //Exception handling is already implemented in the caller when running synchronously, we must implement it here for the asynchronous update
             if (isRunningAsync) {
+                if (resolvedDependencies != null) {
+                    resolvedDependencies.rollback();
+                }
                 String packageName = Objects.requireNonNullElse(newPackage.getAttribute(AbstractOrganizableObject.NAME), "unknown");
                 String packageId = newPackage.getId().toHexString();
                 log.error("Error while performing the delayed update for the automation package '{}':{}",
@@ -664,7 +880,8 @@ public class AutomationPackageManager {
     }
 
     private List<AutomationPackage> findOtherVersionsOfPackage(ObjectId currentPackageId, ObjectPredicate objectPredicate, AutomationPackageContent packageContent) {
-        Stream<AutomationPackage> stream = StreamSupport.stream(automationPackageAccessor.findManyByAttributes(Map.of(AP_BASE_NAME_ATTR_KEY, packageContent.getBaseName())), false);
+        Stream<AutomationPackage> stream = StreamSupport.stream(automationPackageAccessor.findManyByAttributes(Map.of(AP_BASE_NAME_ATTR_KEY, packageContent.getBaseName())), false)
+            .filter(automationPackage -> !automationPackage.isDependency());
         if (objectPredicate != null) {
             stream = stream.filter(objectPredicate);//filter package readable in context
         }
@@ -882,14 +1099,31 @@ public class AutomationPackageManager {
         result.put(AutomationPackageKeyword.KEYWORDS_ENTITY_NAME, packageFunctions);
         List<String> allHooksNames = automationPackageHookRegistry.getOrderedHookFieldNames();
         for (String hookName : allHooksNames) {
-            AutomationPackageHook<?> hook = automationPackageHookRegistry.getHook(hookName);
-            result.putAll(hook.getEntitiesForAutomationPackage(
-                    automationPackageId,
-                    new AutomationPackageContext(automationPackage, operationMode, resourceManager, null, null, null, extensions)
-                )
-            );
+            result.putAll(getHookEntities(automationPackageId, automationPackage, hookName));
         }
         return result;
+    }
+
+    /**
+     * @param automationPackageId the id of an automation package
+     * @param hookFieldName       the field name of a hook, e.g. {@code parameters}
+     * @return the entities of this hook in the automation package. Empty if there is no such hook
+     */
+    public List<? extends AbstractOrganizableObject> getPackageHookEntities(ObjectId automationPackageId, String hookFieldName) {
+        Objects.requireNonNull(automationPackageId, "automationPackageId must not be null");
+        Objects.requireNonNull(hookFieldName, "hookFieldName must not be null");
+        AutomationPackage automationPackage = automationPackageAccessor.get(automationPackageId);
+        return getHookEntities(automationPackageId, automationPackage, hookFieldName).getOrDefault(hookFieldName, List.of());
+    }
+
+    private Map<String, List<? extends AbstractOrganizableObject>> getHookEntities(ObjectId automationPackageId, AutomationPackage automationPackage,
+                                                                                  String hookFieldName) {
+        AutomationPackageHook<?> hook = automationPackageHookRegistry.getHook(hookFieldName);
+        if (hook == null) {
+            return Map.of();
+        }
+        return hook.getEntitiesForAutomationPackage(automationPackageId,
+            new AutomationPackageContext(automationPackage, operationMode, resourceManager, null, null, null, extensions));
     }
 
     private ObjectId updateAutomationPackage(AutomationPackage oldPackage, AutomationPackage newPackage,
@@ -968,6 +1202,11 @@ public class AutomationPackageManager {
 
         List<HookEntry> hookEntries = new ArrayList<>();
         for (String additionalField : packageContent.getAdditionalFields()) {
+            if (newPackage.isDependency() && !isSupportedForDependencies(additionalField)) {
+                log.warn("The '{}' of the automation package dependency '{}' are ignored: they are not supported for dependencies.",
+                    additionalField, packageContent.getName());
+                continue;
+            }
             hookEntries.add(new HookEntry(additionalField, packageContent.getAdditionalData(additionalField)));
         }
 
@@ -993,6 +1232,11 @@ public class AutomationPackageManager {
                 throw new AutomationPackageManagerException("onPrepareStaging hook invocation failed" + fieldNameStr + " in the automation package '" + packageContent.getName() + "'.", e, true);
             }
         }
+    }
+
+    private boolean isSupportedForDependencies(String fieldName) {
+        AutomationPackageHook<?> hook = automationPackageHookRegistry.getHook(fieldName);
+        return hook != null && hook.isSupportedForDependencies();
     }
 
     protected void persistStagedEntities(AutomationPackage newPackage, AutomationPackageStaging staging,
@@ -1159,6 +1403,7 @@ public class AutomationPackageManager {
         newPackage.setFunctionsAttributes(parameters.functionsAttributes);
         newPackage.setTokenSelectionCriteria(parameters.tokenSelectionCriteria);
         newPackage.setExecuteFunctionsLocally(parameters.executionFunctionsLocally);
+        newPackage.setDependenciesProjectName(parameters.dependenciesProjectName);
 
         newPackage.addCustomField(AutomationPackageEntity.AUTOMATION_PACKAGE_FILE_NAME, fileName);
 
